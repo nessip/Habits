@@ -32,7 +32,7 @@ It is plain PHP and vanilla JavaScript. There is no Composer, npm, Docker or bui
 ## Installation
 
 1. Create an empty database in your hosting panel and enable an SSL certificate for the domain.
-2. Upload the **contents** of the `app` folder to the domain's directory, including the hidden `.htaccess` files (there is one in `lib/` too). If your host put its own `index.php` or `index.html` there, delete it.
+2. [Download the files](https://github.com/nessip/Habits/archive/refs/heads/main.zip), unzip them and upload everything to your site's root folder, usually `public_html`. Include the hidden `.htaccess` files (there is one in `lib/` too). A subfolder works as well. The server doesn't need `docs/`, `README.md`, `LICENSE` and `.gitignore`, but they do no harm. If your host put its own `index.php` or `index.html` there, delete it.
 3. Open the site right away. The installer uses your browser's language (Polish or English) and has a switch at the top. It asks for a code, which it has just saved on the server in `lib/install-code.php`. Copy the text after `//`, enter your database details and choose a password for the app. The installer creates the tables and then locks itself.
 4. Check that `https://your-domain/lib/schema.sql` returns a 403 error. If you can see the file, your server ignores `.htaccess` (plain nginx does, for example), and you need to block `lib/` and `config.php` in the server configuration.
 
@@ -57,7 +57,7 @@ Upload the new files over the old ones and leave `config.php` in place. The data
 
 Switch between English and Polish in Settings. The choice applies to all your devices. Habit names and units stay as you typed them.
 
-The code is written in English. The Polish texts are in `app/js/pl.js` and `app/lib/pl.php`, keyed by the English ones.
+The code is written in English. The Polish texts are in `js/pl.js` and `lib/pl.php`, keyed by the English ones.
 
 ## Backup and password
 
@@ -80,17 +80,17 @@ The code is written in English. The Polish texts are in `app/js/pl.js` and `app/
 
 | Path | What it does |
 | --- | --- |
-| `app/api.php` | API |
-| `app/install.php` | Installer |
-| `app/lib/` | Database, login, saving data, widget API |
-| `app/lib/schema.sql` | Database tables, with comments |
-| `app/js/logic.js` | Calculations: goals, streaks, scores |
-| `app/js/store.js` | Offline work and sync |
-| `app/js/app.js`, `editor.js`, `stats.js`, `track.js`, `visits.js` | Screens |
-| `app/js/*charts.js` | Charts |
-| `app/js/widget.js` | iPhone widget script |
-| `app/js/i18n.js`, `pl.js`, `app/lib/lang.php`, `pl.php` | Language selection and Polish texts |
-| `app/sw.php` | Service worker |
+| `api.php` | API |
+| `install.php` | Installer |
+| `lib/` | Database, login, saving data, widget API |
+| `lib/schema.sql` | Database tables, with comments |
+| `js/logic.js` | Calculations: goals, streaks, scores |
+| `js/store.js` | Offline work and sync |
+| `js/app.js`, `editor.js`, `stats.js`, `track.js`, `visits.js` | Screens |
+| `js/*charts.js` | Charts |
+| `js/widget.js` | iPhone widget script |
+| `js/i18n.js`, `pl.js`, `lib/lang.php`, `pl.php` | Language selection and Polish texts |
+| `sw.php` | Service worker |
 
 ## License
 

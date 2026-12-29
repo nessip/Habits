@@ -4,7 +4,7 @@ declare(strict_types=1);
 header('Content-Type: text/javascript; charset=utf-8');
 header('Cache-Control: no-cache');
 
-$files = array_merge(['index.html', 'manifest.webmanifest', 'manifest.pl.webmanifest'], glob('css/*.css') ?: [], glob('js/*.js') ?: [], glob('icons/*.png') ?: []);
+$files = array_merge(['index.html', 'manifest.webmanifest', 'manifest.pl.webmanifest'], glob('css/*.css') ?: [], glob('js/*.js') ?: [], glob('img/*.png') ?: []);
 $version = '';
 foreach ($files as $file) {
     $version .= $file . filemtime($file) . filesize($file);

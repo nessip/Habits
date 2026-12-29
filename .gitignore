@@ -1,16 +1,10 @@
-# Everything is ignored by default; the exceptions are listed below.
-/*
-!/.gitignore
-!/README.md
-!/LICENSE
-!/docs/
-!/app/
-
-# Passwords and data, even inside app/ or docs/
+# Created on the server: database password and installation code
 config.*
-install-code.php
+/lib/install-code.php
+
+# Backups, exports and other private data
 *.sql
-!/app/lib/schema.sql
+!/lib/schema.sql
 *.csv
 *.json
 *.zip
@@ -21,6 +15,9 @@ install-code.php
 *.log
 *~
 .env*
+
+# System files and SSL certificate checks
+.well-known/
 .DS_Store
 Thumbs.db
 desktop.ini

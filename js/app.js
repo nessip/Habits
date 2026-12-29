@@ -33,7 +33,7 @@ export function render() {
   const body = { today: todayView, habits: habitsView, statistics: () => statsView(arg), settings: settingsView }[view]();
   morph(app, `
     <header class="top">
-      <a class="brand" href="#today"><img src="icons/icon-192.png" alt="" width="40" height="40"><b>Habits</b></a>
+      <a class="brand" href="#today"><img src="img/icon-192.png" alt="" width="40" height="40"><b>Habits</b></a>
       <nav aria-label="${tr('Main')}">${nav}</nav>
       <button class="btn primary new" data-act="new">${tr`${icon('plus')}<span>New habit`}</span></button>
     </header>
@@ -49,7 +49,7 @@ export function render() {
 
 function renderLogin() {
   if ($('#login')) return;
-  morph(app, `<main class="auth"><img src="icons/icon-192.png" alt="" width="72" height="72"><h1>Habits</h1>
+  morph(app, `<main class="auth"><img src="img/icon-192.png" alt="" width="72" height="72"><h1>Habits</h1>
     <form id="login" class="form"><input type="text" name="username" value="habits" autocomplete="username" hidden>
       <label>${tr('Password')}<input name="password" type="password" required autocomplete="current-password" autofocus></label>
       <p class="error" role="alert" hidden></p><button class="btn primary">${tr('Log in')}</button></form></main>`);
@@ -292,7 +292,7 @@ function tick() {
     beep();
     toast(tr`${h.name}: goal reached`);
     if (document.hidden && state.prefs.notify && window.Notification?.permission === 'granted') {
-      navigator.serviceWorker?.ready.then(r => r.showNotification(`${h.icon} ${h.name}`, { body: tr('Goal reached. The timer keeps running.'), icon: 'icons/icon-192.png', tag: 'timer' }));
+      navigator.serviceWorker?.ready.then(r => r.showNotification(`${h.icon} ${h.name}`, { body: tr('Goal reached. The timer keeps running.'), icon: 'img/icon-192.png', tag: 'timer' }));
     }
   }
   tickPrev = { started: t.started, total };

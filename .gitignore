@@ -8,7 +8,7 @@
 
 # Passwords and data, even inside app/ or docs/
 config.*
-kod-instalacji.php
+install-code.php
 *.sql
 !/app/lib/schema.sql
 *.csv

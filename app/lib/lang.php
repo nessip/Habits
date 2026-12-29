@@ -1,12 +1,12 @@
 <?php
 declare(strict_types=1);
 
-// Język tekstów z serwera. W kodzie są polskie, a en.php ma ich angielskie odpowiedniki.
+// Language of the texts from the server. The code is written in English, and pl.php holds the Polish texts.
 
-/** Bieżący język; z argumentem ustawia go na resztę żądania. */
+/** Current language; with an argument sets it for the rest of the request. */
 function lang(?string $set = null): string
 {
-    static $lang = 'pl';
+    static $lang = 'en';
     if ($set === 'pl' || $set === 'en') {
         $lang = $set;
     }
@@ -15,10 +15,10 @@ function lang(?string $set = null): string
 
 function tr(string $text, string|int ...$values): string
 {
-    static $en = null;
-    if (lang() === 'en') {
-        $en ??= require __DIR__ . '/en.php';
-        $text = $en[$text] ?? $text;
+    static $pl = null;
+    if (lang() === 'pl') {
+        $pl ??= require __DIR__ . '/pl.php';
+        $text = $pl[$text] ?? $text;
     }
     foreach ($values as $i => $value) {
         $text = str_replace('{' . $i . '}', (string)$value, $text);
@@ -26,7 +26,7 @@ function tr(string $text, string|int ...$values): string
     return $text;
 }
 
-/** Pierwszy język przeglądarki: polski albo angielski dla wszystkich innych. */
+/** The first language of the browser: Polish, or English for all others. */
 function browser_lang(): string
 {
     return preg_match('/^\s*pl\b/i', (string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')) ? 'pl' : 'en';

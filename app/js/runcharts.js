@@ -1,16 +1,16 @@
-// Wykresy wieloletniej historii licznika przerwy: wszystkie pomiary, wyścig lat, taśma, mapy i szanse.
+// Charts of the long-term history of a long timer: all runs, race of the years, strip, maps and odds.
 import * as L from './logic.js';
 import { esc, num, plural, chart, duration, moment, inkOn, pickers, DAYS, DAYS_LONG, MONTHS } from './ui.js';
 import { card, width, table } from './stats.js';
 import { tr } from './i18n.js';
 
 const HOUR = 3600000, DAY = 86400000;
-const measures = n => `${num(n)} ${plural(n, 'pomiar', 'pomiary', 'pomiarów')}`;
+const measures = n => `${num(n)} ${plural(n, 'run', 'runs')}`;
 const yearStart = y => new Date(y, 0, 1).getTime();
 const yearOf = ms => new Date(ms).getFullYear();
 export const f1 = v => v.toFixed(1);
-/** Krótki próg czasu: 45 min, 18 h, 7 dni. */
-export const edge = ms => ms >= DAY ? `${num(ms / DAY)} ${plural(ms / DAY, 'dzień', 'dni', 'dni')}` : ms >= HOUR ? `${num(ms / HOUR)} h` : `${num(ms / 60000)} min`;
+/** Short time threshold: 45 min, 18 h, 7 days. */
+export const edge = ms => ms >= DAY ? `${num(ms / DAY)} ${plural(ms / DAY, 'day', 'days')}` : ms >= HOUR ? `${num(ms / HOUR)} h` : `${num(ms / 60000)} min`;
 const LADDER = [...[1, 5, 15, 30].map(m => m * 60000), ...[1, 2, 3, 6, 12, 18].map(h => h * HOUR), ...[1, 2, 3, 5, 7, 14, 30, 60, 180, 365, 1000, 3000].map(d => d * DAY)];
 
 export const svg = (key, W, H, title, body) => `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}" ${key ? `data-near="${key}"` : ''}>${body}${key ? '<path class="near" d=""/>' : ''}</svg>`;
@@ -19,7 +19,7 @@ export const line = (x1, y1, x2, y2, cls = 'grid') => `<line class="${cls}" x1="
 export const dot = (x, y, r = 6) => `M${f1(x - r)} ${f1(y)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 export const key = (cls, label) => `<span><i class="${cls}"></i> ${label}</span>`;
 
-/** Najbliższy punkt z listy [{x, y, tip}], nie dalej niż 40 px. */
+/** The nearest point from the list [{x, y, tip}], no farther than 40 px. */
 export function nearest(points) {
   return (x, y) => {
     let best = null, d = 1600;
@@ -28,7 +28,7 @@ export function nearest(points) {
   };
 }
 
-/** Każdy pomiar jako punkt; skala logarytmiczna, żeby godziny i miesiące zmieściły się razem. */
+/** Every run as a point; logarithmic scale, so that hours and months fit together. */
 function sky(done, open, now) {
   const W = width(true), H = W < 600 ? 280 : 340, left = 58, right = 14, top = 26, bottom = 26;
   const lens = done.map(r => r.len), lo = Math.max(60000, Math.min(...lens) * .8), hi = Math.max(...lens, open ? now - open.started : 0) * 1.35;
@@ -47,28 +47,29 @@ function sky(done, open, now) {
     const p = points[i];
     path += path ? `H${f1(p.x)}V${f1(p.y)}` : `M${f1(p.x)} ${f1(p.y)}`;
     rings += dot(p.x, p.y, 4.5);
-    p.tip += tr('\nrekord w tamtej chwili');
+    p.tip += tr('\na record at that time');
     best = r.len; records++;
   });
   const top1 = points[done.findIndex(r => r.len === best)];
   if (top1) g += `<path class="stars" d="${points.map(p => `M${f1(p.x)} ${f1(p.y)}h0`).join('')}"/><path class="steps" d="${path}H${f1(x(now))}"/><path class="rings" d="${rings}"/>`
-    + text(Math.min(Math.max(top1.x, left + 70), W - right - 70), top1.y - 12, tr`Rekord: ${duration(best).replace(/ \d+ min$/, '')}`, 'middle', 'reflabel');
+    + text(Math.min(Math.max(top1.x, left + 70), W - right - 70), top1.y - 12, tr`Record: ${duration(best).replace(/ \d+ min$/, '')}`, 'middle', 'reflabel');
   if (open) {
-    const p = { x: x(now), y: y(now - open.started), tip: tr`${duration(now - open.started)}\ntrwa od ${moment(open.started)}` };
+    const p = { x: x(now), y: y(now - open.started), tip: tr`${duration(now - open.started)}
+running since ${moment(open.started)}` };
     points.push(p);
     g += `<path class="nowdot" d="${dot(p.x, p.y, 6)}"/>`;
   }
   pickers.set('sky', nearest(points));
-  return card(tr('Niebo pomiarów'), tr`Każda kropka to jeden pomiar: im wyżej, tym dłuższy. Rekord padał ${num(records)} ${records === 1 ? tr('raz') : tr('razy')}.`,
-    svg('sky', W, H, tr('Wszystkie pomiary według daty i długości'), g) + `<p class="keys">${key('k-dot', tr('pomiar'))}${key('k-line', tr('rekord w danym czasie'))}${open ? key('k-now', tr('trwa teraz')) : ''}</p>`, 'wide');
+  return card(tr('Sky of runs'), tr`Every dot is one run: the higher, the longer. The record was broken ${num(records)} ${plural(records, 'time', 'times')}.`,
+    svg('sky', W, H, tr('All runs by date and length'), g) + `<p class="keys">${key('k-dot', tr('run'))}${key('k-line', tr('record at the time'))}${open ? key('k-now', tr('running now')) : ''}</p>`, 'wide');
 }
 
-/** Narastająca liczba pomiarów w każdym roku. */
+/** Running count of runs in each year. */
 function race(runs, now, more) {
   const W = width(true), H = W < 600 ? 280 : 320, left = 44, right = 48, top = 14, bottom = 26;
   const cur = yearOf(now), by = new Map();
   for (const r of runs) { const y = yearOf(r.started); by.set(y, [...(by.get(y) || []), r.started]); }
-  // rok, w którym nic się nie zaczęło (przerwa trwała cały rok), to płaska linia na zerze, a nie brak linii
+  // a year in which nothing started (one run lasted all year) is a flat line at zero, not a missing line
   for (let y = yearOf(runs[0].started); y <= cur; y++) if (!by.has(y)) by.set(y, []);
   const years = [...by.keys()].sort((a, b) => a - b);
   if (years.length < 2) return '';
@@ -82,25 +83,26 @@ function race(runs, now, more) {
   let main = '';
   for (const yr of years) {
     const list = by.get(yr), stop = yr === cur ? frac(now) : 1;
-    // pierwszy rok liczy się od pierwszego pomiaru, nie od stycznia
+    // the first year counts from the first run, not from January
     let d = `M${f1(x(yr === years[0] ? frac(list[0]) : 0))} ${f1(y(0))}`;
-    list.forEach((t, i) => { const px = x(frac(t)), py = y(i + 1); d += `H${f1(px)}V${f1(py)}`; points.push({ x: px, y: py, tip: tr`${moment(t).slice(0, 10)}\n${i + 1}. pomiar roku ${yr}` }); });
+    list.forEach((t, i) => { const px = x(frac(t)), py = y(i + 1); d += `H${f1(px)}V${f1(py)}`; points.push({ x: px, y: py, tip: tr`${moment(t).slice(0, 10)}
+run no. ${i + 1} of ${yr}` }); });
     d += `H${f1(x(stop))}`;
     if (yr === cur) main = `<path class="line" d="${d}"/><path class="nowdot" d="${dot(x(stop), y(list.length), 4.5)}"/>`; else g += `<path class="ghost" d="${d}"/>`;
     ends.push({ yr, at: y(list.length), y: y(list.length) });
   }
-  // podpisy lat na końcach linii, rozsunięte, żeby na siebie nie wchodziły
+  // year labels at the ends of the lines, spread out so that they don't overlap
   ends.sort((a, b) => a.y - b.y).forEach((e, i) => { if (i) e.y = Math.max(e.y, ends[i - 1].y + 14); });
   for (let i = ends.length - 1, lim = H - bottom; i >= 0; i--) { ends[i].y = Math.min(ends[i].y, lim); lim = ends[i].y - 14; }
   g += main + ends.map(e => text(W - right + 10, e.y + 4, e.yr, 'start', e.yr === cur ? 'axis strong' : 'axis')).join('');
   pickers.set('race', nearest(points));
   const then = new Date(now); then.setFullYear(cur - 1);
   const mine = by.get(cur)?.length || 0, before = runs[0].started < yearStart(cur - 1) + 31 * DAY ? by.get(cur - 1).filter(t => t <= then).length : null;
-  return card(tr('Wyścig lat'), tr`Liczba pomiarów od początku roku. ${more ? tr('Im wyższa linia, tym lepiej.') : tr('Im bardziej płaska linia, tym lepiej.')}${before != null ? ` ${tr`${cur}: <b class="white">${num(mine)}</b>, rok wcześniej o tej porze: <b class="white">${num(before)}</b>.`}` : ''}`,
-    svg('race', W, H, tr('Liczba pomiarów narastająco w kolejnych latach'), g), 'wide');
+  return card(tr('Race of the years'), tr`Number of runs from the start of the year. ${more ? tr('The higher the line, the better.') : tr('The flatter the line, the better.')}${before != null ? ` ${tr`${cur}: <b class="white">${num(mine)}</b>, a year earlier at this point: <b class="white">${num(before)}</b>.`}` : ''}`,
+    svg('race', W, H, tr('Running number of runs in each year'), g), 'wide');
 }
 
-/** Lata jako taśmy: kolor pokazuje długość pomiaru, który wtedy trwał. */
+/** Years as strips: the color shows the length of the run that was going on. */
 function tape(runs, lens, now) {
   const sorted = [...lens].sort((a, b) => a - b), days = sorted[Math.floor(sorted.length * .95)] >= DAY;
   const marks = days ? [1, 2, 4, 7].map(d => d * DAY) : [1, 3, 6, 12].map(h => h * HOUR);
@@ -122,19 +124,19 @@ function tape(runs, lens, now) {
     if (!r || t > now || (r.ended ?? now) < t) return null;
     let d = '';
     parts(r, (p, q, k) => { if (q > p) d += box(p, q, k); });
-    return { x: px, y: (y1 - yr) * row, d, tip: `${duration((r.ended ?? now) - r.started)}\n${moment(r.started)} – ${r.ended == null ? tr('trwa') : moment(r.ended)}` };
+    return { x: px, y: (y1 - yr) * row, d, tip: `${duration((r.ended ?? now) - r.started)}\n${moment(r.started)} – ${r.ended == null ? tr('running') : moment(r.ended)}` };
   });
-  const names = [tr`poniżej ${days ? tr('1 dnia') : '1 h'}`, ...marks.map((m, i) => i < 3 ? `${m / (days ? DAY : HOUR)}–${edge(marks[i + 1])}` : tr`ponad ${edge(m)}`)];
-  return card(tr('Taśma czasu'), tr('Każdy rok to jedna taśma, a każdy odcinek to jeden pomiar. Im jaśniejszy, tym dłuższy.'),
-    svg('tape', W, H, tr('Pomiary na osi kolejnych lat'), g) + `<p class="keys">${names.map((n, i) => key(`l${i}`, n)).join('')}</p>`, 'wide');
+  const names = [tr`below ${days ? tr('1 day') : '1 h'}`, ...marks.map((m, i) => i < 3 ? `${m / (days ? DAY : HOUR)}–${edge(marks[i + 1])}` : tr`over ${edge(m)}`)];
+  return card(tr('Tape of time'), tr('Every year is one tape and every segment is one run. The brighter, the longer.'),
+    svg('tape', W, H, tr('Runs along each year'), g) + `<p class="keys">${names.map((n, i) => key(`l${i}`, n)).join('')}</p>`, 'wide');
 }
 
-/** Kolor pola mapy (0–1) i czytelny kolor napisu na nim. */
+/** Color of a map cell (0–1) and a readable text color on top of it. */
 function shade(hex, p) {
   const mix = [1, 3, 5].map((i, k) => Math.round(parseInt(hex.slice(i, i + 2), 16) * p + [43, 44, 55][k] * (1 - p)).toString(16).padStart(2, '0')).join('');
   return `fill="#${mix}" data-ink="${inkOn('#' + mix)}"`;
 }
-/** Siatka pól: rows [{name, cells: [{v, text, tip}|null]}]; intensywność według miejsca wśród wartości albo wprost. */
+/** Grid of cells: rows [{name, cells: [{v, text, tip}|null]}]; intensity by rank among the values, or given directly. */
 export function grid(title, cols, rows, color, { cell = 30, rank = false, every = 1 } = {}) {
   const W = width(true), left = 44, cw = (W - left) / cols.length, H = rows.length * cell + 22;
   const all = rows.flatMap(r => r.cells.filter(c => c?.v).map(c => c.v)).sort((a, b) => a - b), max = all.at(-1) || 1;
@@ -147,9 +149,9 @@ export function grid(title, cols, rows, color, { cell = 30, rank = false, every 
 }
 
 /**
- * Miesiąc ocenia liczba pomiarów, które się w nim skończyły, a nie te, które się zaczęły: jedna przerwa na cały miesiąc to zero.
- * Domyślnie im mniej, tym lepiej; przy ustawieniu „Im więcej, tym lepiej” (more) odwrotnie.
- * Kolor zależy od tempa, a nie od samej liczby, żeby niepełny miesiąc nie był oceniany inaczej niż pełny.
+ * A month is rated by the number of runs that ended in it, not those that started: a single run lasting the whole month is zero.
+ * By default fewer is better; with the "More is better" setting (more) it is the other way round.
+ * The color depends on the pace, not the count itself, so that an incomplete month is rated like a full one.
  */
 function months(runs, now, color, more) {
   const y0 = yearOf(runs[0].started), y1 = yearOf(now), rows = [];
@@ -158,14 +160,15 @@ function months(runs, now, color, more) {
     if (a > now || b <= runs[0].started) return null;
     const inside = runs.filter(r => r.started < b && (r.ended ?? now) >= a), ends = inside.filter(r => r.ended != null && r.ended < b).length;
     const covered = inside.reduce((s, r) => s + Math.min(r.ended ?? now, b) - Math.max(r.started, a), 0);
-    // miesiąc bez pomiarów to brak danych, a nie sukces; w bieżącym wystarczy, że pomiar właśnie trwa
+    // a month without runs is missing data, not a success; in the current month a run in progress is enough
     if (!more && !ends && covered < DAY && !(b > now && inside.some(r => r.ended == null))) return null;
     const days = Math.max(DAY, Math.min(b, now) - Math.max(a, runs[0].started));
     const v = more ? ends / days : ends ? covered / ends : Number.MAX_SAFE_INTEGER;
-    const best = inside.length ? tr`\nnajdłuższy w tym czasie: ${duration(Math.max(...inside.map(r => (r.ended ?? now) - r.started)))}` : '';
-    return { v, text: num(ends), tip: `${y}/${String(m + 1).padStart(2, '0')}\n${ends ? tr`zakończone: ${measures(ends)}` : tr('żaden pomiar się nie skończył')}${best}` };
+    const best = inside.length ? tr`
+longest in this period: ${duration(Math.max(...inside.map(r => (r.ended ?? now) - r.started)))}` : '';
+    return { v, text: num(ends), tip: `${y}/${String(m + 1).padStart(2, '0')}\n${ends ? tr`finished: ${measures(ends)}` : tr('no run ended')}${best}` };
   }) });
-  return card(tr('Mapa miesięcy'), more ? tr('Ile pomiarów skończyło się w miesiącu. Im więcej, tym lepiej i tym mocniejszy kolor.') : tr('Ile pomiarów skończyło się w miesiącu. Im mniej, tym lepiej i tym mocniejszy kolor.'), grid(tr('Liczba zakończonych pomiarów w kolejnych miesiącach'), MONTHS, rows, color, { rank: true, every: width(true) < 600 ? 2 : 1 }), 'wide');
+  return card(tr('Month map'), more ? tr('How many runs ended in a month. The more, the better and the stronger the color.') : tr('How many runs ended in a month. The fewer, the better and the stronger the color.'), grid(tr('Number of finished runs in each month'), MONTHS, rows, color, { rank: true, every: width(true) < 600 ? 2 : 1 }), 'wide');
 }
 
 function week(done, color) {
@@ -174,8 +177,8 @@ function week(done, color) {
   const hh = h => String(h).padStart(2, '0') + ':00';
   let best = [0, 0];
   n.forEach((r, d) => r.forEach((v, h) => { if (v > n[best[0]][best[1]]) best = [d, h]; }));
-  return card(tr('Tydzień w pigułce'), tr`Kiedy pomiary się kończą. Najczęściej: <b class="white">${DAYS_LONG[best[0]]}, ${hh(best[1])}–${hh((best[1] + 1) % 24)}</b>.`,
-    grid(tr('Koniec pomiaru według dnia tygodnia i godziny'), Array.from({ length: 24 }, (_, h) => String(h)), n.map((r, d) => ({ name: DAYS[d], cells: r.map((v, h) => ({ v, tip: `${DAYS_LONG[d]}, ${hh(h)}–${hh((h + 1) % 24)}\n${measures(v)}` })) })), color, { every: width(true) < 600 ? 3 : 1, cell: 26 }), 'wide');
+  return card(tr('Week at a glance'), tr`When runs end. Most often: <b class="white">${DAYS_LONG[best[0]]}, ${hh(best[1])}–${hh((best[1] + 1) % 24)}</b>.`,
+    grid(tr('End of a run by day of the week and hour'), Array.from({ length: 24 }, (_, h) => String(h)), n.map((r, d) => ({ name: DAYS[d], cells: r.map((v, h) => ({ v, tip: `${DAYS_LONG[d]}, ${hh(h)}–${hh((h + 1) % 24)}\n${measures(v)}` })) })), color, { every: width(true) < 600 ? 3 : 1, cell: 26 }), 'wide');
 }
 
 function spread(lens) {
@@ -184,12 +187,12 @@ function spread(lens) {
   while (edges.length > 11) edges = edges.filter((_, i) => i === 0 || i % 2 === 0);
   const b = [0, ...edges], count = b.map((v, i) => s.filter(l => l >= v && l < (b[i + 1] ?? Infinity)).length);
   const short = v => edge(v).replace(/ (dzień|dni|days?)/, ' d').replace(' min', 'm').replace(' h', 'h').replace(' d', 'd');
-  const name = i => i === 0 ? (b[1] ? tr`poniżej ${edge(b[1])}` : tr('wszystkie')) : b[i + 1] ? tr`od ${edge(b[i])} do ${edge(b[i + 1])}` : tr`co najmniej ${edge(b[i])}`;
-  return card(tr('Jak długie bywają'), `${tr`Połowa pomiarów trwa dłużej niż <b class="white">${duration(s[Math.floor(n / 2)])}`}</b>`,
-    chart(b.map((v, i) => ({ label: i === 0 && b[1] ? '<' + short(b[1]) : short(v) + '+', value: count[i], tip: `${name(i)}\n${measures(count[i])} (${num(count[i] / n * 100, 1)}%)` })), { width: width(), title: tr('Rozkład długości pomiarów') }));
+  const name = i => i === 0 ? (b[1] ? tr`below ${edge(b[1])}` : tr('all')) : b[i + 1] ? tr`from ${edge(b[i])} to ${edge(b[i + 1])}` : tr`at least ${edge(b[i])}`;
+  return card(tr('How long they last'), `${tr`Half of the runs last longer than <b class="white">${duration(s[Math.floor(n / 2)])}`}</b>`,
+    chart(b.map((v, i) => ({ label: i === 0 && b[1] ? '<' + short(b[1]) : short(v) + '+', value: count[i], tip: `${name(i)}\n${measures(count[i])} (${num(count[i] / n * 100, 1)}%)` })), { width: width(), title: tr('Distribution of run lengths') }));
 }
 
-/** Jaka część pomiarów dotrwała do danej długości. */
+/** What share of the runs lasted at least a given time. */
 function chances(done, open, now) {
   const s = done.map(r => r.len).sort((a, b) => a - b), n = s.length, W = width(), H = 210, left = 48, right = 14, top = 20, bottom = 24;
   const cur = open ? now - open.started : 0, lo = Math.max(60000, s[Math.floor(n * .02)] * .7), hi = Math.max(s[n - 1], cur) * 1.1;
@@ -200,34 +203,35 @@ function chances(done, open, now) {
   let d = `M${left} ${f1(y(1))}`;
   s.forEach((l, i) => { if (l !== s[i + 1]) d += `H${f1(x(l))}V${f1(y((n - i - 1) / n))}`; });
   g += `<path class="area" d="${d}V${y(0)}H${left}z"/><path class="line" d="${d}"/>`;
-  let note = tr('Jaka część pomiarów dotrwała do danej długości');
+  let note = tr('Share of runs that lasted to a given length');
   if (open && cur >= lo) {
     const here = alive(cur), more = alive(cur + DAY), end = x(cur) > W - 80;
-    g += line(x(cur), top - 4, x(cur), y(0), 'ref') + `<path class="nowdot" d="${dot(x(cur), y(here / n), 5)}"/>` + text(x(cur) + (end ? -8 : 8), top + 4, tr('teraz'), end ? 'end' : 'start', 'reflabel');
-    note = here ? tr`Do obecnej długości dotrwało <b class="white">${num(here / n * 100, 1)}%</b> pomiarów, a <b class="white">${num(more / here * 100, 0)}%</b> z nich przetrwało kolejną dobę` : tr('Tak daleko nie dotrwał jeszcze żaden pomiar');
+    g += line(x(cur), top - 4, x(cur), y(0), 'ref') + `<path class="nowdot" d="${dot(x(cur), y(here / n), 5)}"/>` + text(x(cur) + (end ? -8 : 8), top + 4, tr('now'), end ? 'end' : 'start', 'reflabel');
+    note = here ? tr`<b class="white">${num(here / n * 100, 1)}%</b> of runs lasted to the current length, and <b class="white">${num(more / here * 100, 0)}%</b> of those made it through another day` : tr('No run has lasted this long yet');
   }
   pickers.set('odds', px => {
     if (px < left || px > W - right) return null;
     const v = lo * (hi / lo) ** ((px - left) / (W - left - right)), a = alive(v);
-    return { x: px, y: y(a / n), d: dot(px, y(a / n), 5), tip: tr`co najmniej ${duration(v).replace(/ \d+ s$/, '')}\n${num(a / n * 100, 1)}% (${measures(a)})` };
+    return { x: px, y: y(a / n), d: dot(px, y(a / n), 5), tip: tr`at least ${duration(v).replace(/ \d+ s$/, '')}
+${num(a / n * 100, 1)}% (${measures(a)})` };
   });
-  return card(tr('Ile dotrwało'), note, svg('odds', W, H, tr('Odsetek pomiarów, które dotrwały do danej długości'), g));
+  return card(tr('How many lasted'), note, svg('odds', W, H, tr('Percentage of runs that lasted to a given length'), g));
 }
 
-/** Opis roku bez nowych pomiarów, w który wszedł pomiar z poprzedniego roku. */
-export const carried = (r, year) => r.ended == null ? tr`trwa od ${moment(r.started).slice(0, 10)}`
-  : yearOf(r.ended) > year ? tr`cały rok w pomiarze od ${moment(r.started).slice(0, 10)}` : tr`trwał ${moment(r.started).slice(0, 10)} – ${moment(r.ended).slice(0, 10)}`;
+/** Description of a year without new runs, entered by a run from the previous year. */
+export const carried = (r, year) => r.ended == null ? tr`running since ${moment(r.started).slice(0, 10)}`
+  : yearOf(r.ended) > year ? tr`the whole year in a run since ${moment(r.started).slice(0, 10)}` : tr`lasted ${moment(r.started).slice(0, 10)} – ${moment(r.ended).slice(0, 10)}`;
 
-// Krótkie liczniki (prawie wszystko poniżej doby) mają drobniejsze progi.
+// Short runs (almost everything below a day) have finer thresholds.
 const BANDS = [24, 48, 72, 100, 168], SHORT_BANDS = [1, 3, 6, 12, 24];
-// Od przygaszonego fioletu do jasnej zieleni: im dłuższy pomiar, tym jaśniejszy odcień.
+// From a muted purple to a light green: the longer the run, the lighter the shade.
 export const BAND_COLORS = ['#4b4668', '#6d5fa8', '#4a86c5', '#45b3a4', '#93d6a0', '#eae3a0'];
 
 /**
- * Paski 100%, jeden na wiersz: rows [{name, strong, counts, empty: {text, tip}}], names i colors dla kolejnych części.
- * Wiersz bez danych pokazuje opis z empty zamiast pustego paska.
+ * 100% bars, one per row: rows [{name, strong, counts, empty: {text, tip}}], names and colors for the successive parts.
+ * A row without data shows the text from empty instead of an empty bar.
  */
-export function stacked(rows, names, colors, title, { wide = true, left = 44, head = tr('Okres'), total = tr('Razem') } = {}) {
+export function stacked(rows, names, colors, title, { wide = true, left = 44, head = tr('Period'), total = tr('Total') } = {}) {
   const W = width(wide), row = 34, tall = 26, H = rows.length * row + 18, share = v => num(v * 100, 1) + '%';
   let g = '';
   rows.forEach((r, k) => {
@@ -244,7 +248,8 @@ export function stacked(rows, names, colors, title, { wide = true, left = 44, he
       if (!c) return;
       const w = (W - left) * c / all, label = share(c / all), at = `x="${f1(x)}" y="${top}" width="${f1(Math.max(1, w - (w > 5 ? 2 : .5)))}" height="${tall}" rx="${w > 10 ? 4 : 0}"`;
       g += `<rect ${at} fill="${colors[i]}"/>` + (w > label.length * 7 + 8 ? `<text class="celltext" fill="${BAND_COLORS.indexOf(colors[i]) < 2 ? '#fff' : '#000'}" x="${f1(x + w / 2 - 1)}" y="${top + tall / 2 + 4}" text-anchor="middle">${label}</text>` : '')
-        + `<rect class="cellhit" ${at} data-tip="${esc(tr`${r.long || r.name}, ${names[i]}\n${label} (${num(c)} z ${num(all)})`)}"/>`;
+        + `<rect class="cellhit" ${at} data-tip="${esc(tr`${r.long || r.name}, ${names[i]}
+${label} (${num(c)} of ${num(all)})`)}"/>`;
       x += w;
     });
   });
@@ -253,22 +258,22 @@ export function stacked(rows, names, colors, title, { wide = true, left = 44, he
     + table([head, total, ...names], rows.map(r => { const all = r.counts.reduce((a, b) => a + b, 0); return [r.name, num(all), ...r.counts.map(c => all ? share(c / all) : '–')]; }));
 }
 
-/** Jeden pasek na rok: jaka część pomiarów wpadła w każdy przedział długości. */
+/** One bar per year: what share of the runs fell into each length range. */
 function bands(done, runs, now) {
   const lens = done.map(r => r.len).sort((a, b) => a - b), marks = lens[Math.floor(lens.length * .95)] >= DAY ? BANDS : SHORT_BANDS;
-  const names = marks.map((m, i) => i ? `${marks[i - 1]}–${m} h` : tr`poniżej ${m} h`).concat(tr`od ${marks.at(-1)} h`);
+  const names = marks.map((m, i) => i ? `${marks[i - 1]}–${m} h` : tr`below ${m} h`).concat(tr`from ${marks.at(-1)} h`);
   const rows = L.runsByYear(runs, now).map(({ year, carry }) => {
     const counts = Array(marks.length + 1).fill(0), last = runs.at(-1);
     for (const r of done) if (yearOf(r.started) === year) counts[marks.filter(m => r.len >= m * HOUR).length]++;
-    // rok bez zakończonego pomiaru: opis tego, co wtedy trwało
+    // a year without a finished run: describes what was going on then
     const r = carry || (last.ended == null && yearOf(last.started) === year ? last : null);
-    return { name: year, strong: year === yearOf(now), counts, empty: r ? { text: carried(r, year), tip: `${moment(r.started)} – ${r.ended == null ? tr('trwa') : moment(r.ended)}\n${duration((r.ended ?? now) - r.started)}` } : { text: tr('brak pomiarów') } };
+    return { name: year, strong: year === yearOf(now), counts, empty: r ? { text: carried(r, year), tip: `${moment(r.started)} – ${r.ended == null ? tr('running') : moment(r.ended)}\n${duration((r.ended ?? now) - r.started)}` } : { text: tr('no runs') } };
   });
-  return card(tr('Jak zmienia się długość'), tr('Udział krótkich i długich pomiarów w każdym roku. Pomiar należy do roku, w którym się zaczął.'),
-    stacked(rows, names, BAND_COLORS, tr('Udział przedziałów długości w kolejnych latach'), { head: tr('Rok'), total: tr('Pomiary') }), 'wide');
+  return card(tr('How the length changes'), tr('Share of short and long runs in each year. A run belongs to the year it started in.'),
+    stacked(rows, names, BAND_COLORS, tr('Share of length ranges in each year'), { head: tr('Year'), total: tr('Runs') }), 'wide');
 }
 
-/** Wykresy pojawiają się od dziesiątego zakończonego pomiaru: { big, small, week }. */
+/** The charts appear from the tenth finished run on: { big, small, week }. */
 export function runCharts(h, now) {
   const done = h.runs.filter(r => r.ended != null).map(r => ({ ...r, len: r.ended - r.started })), open = h.runs.find(r => r.ended == null);
   if (done.length < 10) return { big: '', small: '', week: '' };

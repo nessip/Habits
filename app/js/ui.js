@@ -1,16 +1,18 @@
-// Wspólne klocki: formatowanie, ikony, DOM, wykresy.
+// Shared building blocks: formatting, icons, DOM, charts.
 import { ds, weekday } from './logic.js';
-import { tr, LANG, LOCALE } from './i18n.js';
+import { tr, forms, LANG, LOCALE } from './i18n.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
-// ---------- liczby i daty ----------
+// ---------- numbers and dates ----------
 
 export const num = (v, digits = 2) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: digits }).format(v);
 export const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
-/** plural(3, 'dzień', 'dni', 'dni'); tłumaczy samo, a po angielsku używa tylko pierwszej i ostatniej formy. */
-export const plural = (n, one, few, many) => LANG === 'en' ? tr(n === 1 ? one : many) : n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? few : many;
+/** plural(3, 'day', 'days'); pl.js holds the three Polish forms under 'day/days'. */
+export const plural = (n, one, many) => forms(one, many)[n === 1 ? 0 : LANG === 'pl' && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2];
+/** Units of a streak; keys as in streaks() in logic.js. */
+export const PERIODS = { d: ['day', 'days'], w: ['week', 'weeks'], m: ['month', 'months'] };
 
 export function minutes(v) {
   v = Math.floor(v + 0.01);
@@ -22,13 +24,13 @@ export const clock = sec => {
   const s = Math.max(0, Math.floor(sec)), hh = Math.floor(s / 3600);
   return (hh ? hh + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 };
-/** Czas trwania: 3 dni 21 h 13 min; poniżej godziny także sekundy. */
+/** Duration: 3 days 21 h 13 min; below an hour also seconds. */
 export function duration(ms) {
   const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
-  if (d) return `${num(d)} ${plural(d, 'dzień', 'dni', 'dni')} ${h} h ${m} min`;
+  if (d) return `${num(d)} ${plural(d, 'day', 'days')} ${h} h ${m} min`;
   return h ? `${h} h ${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`;
 }
-/** Elementy odświeżane co sekundę przez tickDurations(). */
+/** Elements refreshed every second by tickDurations(). */
 export const since = ms => `<span data-since="${ms}">${duration(Date.now() - ms)}</span>`;
 export const until = ms => `<span data-until="${ms}">${duration(ms - Date.now())}</span>`;
 export function tickDurations() {
@@ -38,17 +40,17 @@ export function tickDurations() {
     if (el.textContent !== t) el.textContent = t;
   });
 }
-// Jedyny format dat w aplikacji: rrrr/mm/dd gg:mm. n = numer dnia, ms = chwila w czasie urządzenia.
+// The only date format in the app: yyyy/mm/dd hh:mm. n = day number, ms = a moment in the time of the device.
 export const date = n => ds(n).replaceAll('-', '/');
 export const moment = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16).replaceAll('-', '/').replace('T', ' ');
 export const time = ms => moment(ms).slice(11);
 export const longDate = n => `${DAYS_LONG[weekday(n)]}, ${date(n)}`;
-export const DAYS = [tr('Pn'), tr('Wt'), tr('Śr'), tr('Cz'), tr('Pt'), tr('So'), tr('Nd')];
-export const DAYS_LONG = [tr('poniedziałek'), tr('wtorek'), tr('środa'), tr('czwartek'), tr('piątek'), tr('sobota'), tr('niedziela')];
-export const MONTHS = [tr('sty'), tr('lut'), tr('mar'), tr('kwi'), tr('maj'), tr('cze'), tr('lip'), tr('sie'), tr('wrz'), tr('paź'), tr('lis'), tr('gru')];
-export const MONTHS_LONG = [tr('styczeń'), tr('luty'), tr('marzec'), tr('kwiecień'), tr('maj'), tr('czerwiec'), tr('lipiec'), tr('sierpień'), tr('wrzesień'), tr('październik'), tr('listopad'), tr('grudzień')];
+export const DAYS = [tr('Mo'), tr('Tu'), tr('We'), tr('Th'), tr('Fr'), tr('Sa'), tr('Su')];
+export const DAYS_LONG = [tr('Monday'), tr('Tuesday'), tr('Wednesday'), tr('Thursday'), tr('Friday'), tr('Saturday'), tr('Sunday')];
+export const MONTHS = [tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')];
+export const MONTHS_LONG = [tr('January'), tr('February'), tr('March'), tr('April'), tr('May'), tr('June'), tr('July'), tr('August'), tr('September'), tr('October'), tr('November'), tr('December')];
 
-// ---------- ikony ----------
+// ---------- icons ----------
 
 const PATHS = {
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
@@ -72,10 +74,10 @@ export function ring(p, size, width, inner = '', attrs = '') {
     <circle class="val" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${width}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - Math.min(1, p))).toFixed(2)}" ${p > 0 ? '' : 'opacity="0"'}/>
   </svg>${inner}</span>`;
 }
-/** Pasek postępu; mark (0–1) stawia na nim kreskę, np. miejsce celu. */
+/** Progress bar; mark (0–1) puts a line on it, e.g. where the goal is. */
 export const bar = (p, mark = 0) => `<span class="bar"><i style="width:${(Math.min(1, p) * 100).toFixed(1)}%"></i>${mark ? `<em style="left:${(mark * 100).toFixed(1)}%"></em>` : ''}</span>`;
 
-/** Czarny albo biały znak na kolorowym tle, zależnie od jasności. */
+/** A black or white symbol on a colored background, depending on its brightness. */
 export function inkOn(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
   return .2126 * r + .7152 * g + .0722 * b > .3 ? '#000' : '#fff';
@@ -83,7 +85,7 @@ export function inkOn(hex) {
 
 // ---------- DOM ----------
 
-/** Podmienia treść, zostawiając istniejące elementy (animacje, fokus i przewijanie nie giną). */
+/** Replaces the content but keeps the existing elements (animations, focus and scrolling survive). */
 export function morph(el, html) {
   const t = document.createElement('template');
   t.innerHTML = html;
@@ -105,20 +107,20 @@ function sync(a, b) {
 
 let toastTimer;
 const toastEl = $('#toast');
-/** Otwarte okno blokuje wszystko poza sobą, więc komunikat z „Cofnij” musi być w jego środku. */
+/** An open sheet blocks everything outside it, so a message with "Undo" has to be placed inside. */
 export function placeToast() {
   const host = $('#sheet').open ? $('#sheet') : document.body;
   if (toastEl.parentNode !== host) host.append(toastEl);
-  if (!toastEl.hidden) try { toastEl.showPopover?.(); } catch { /* już otwarty */ }
+  if (!toastEl.hidden) try { toastEl.showPopover?.(); } catch { /* already open */ }
 }
 export function toast(text, undo) {
   const t = toastEl;
-  t.innerHTML = `<span>${esc(text)}</span>${undo ? tr('<button type="button">Cofnij</button>') : ''}`;
+  t.innerHTML = `<span>${esc(text)}</span>${undo ? tr('<button type="button">Undo</button>') : ''}`;
   if (undo) t.querySelector('button').onclick = () => { t.hidden = true; undo(); };
   t.hidden = false;
   placeToast();
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; try { t.hidePopover?.(); } catch { /* zamknięty */ } }, undo ? 7000 : 4000);
+  toastTimer = setTimeout(() => { t.hidden = true; try { t.hidePopover?.(); } catch { /* closed */ } }, undo ? 7000 : 4000);
 }
 
 export function sheet(html, cls = '') {
@@ -132,7 +134,7 @@ export function sheet(html, cls = '') {
 }
 export const closeSheet = () => $('#sheet').close();
 
-// ---------- wykresy (SVG) ----------
+// ---------- charts (SVG) ----------
 
 function niceMax(v) {
   if (v <= 0) return 1;
@@ -142,7 +144,7 @@ function niceMax(v) {
 
 /**
  * items: [{label, value|null, tip}]
- * opts: {type: 'bar'|'line', max, fmt, ref: {value, name}, second: [liczby] (linia przerywana), secondName, width}
+ * opts: {type: 'bar'|'line', max, fmt, ref: {value, name}, second: [numbers] (dashed line), secondName, width}
  */
 export function chart(items, { type = 'bar', max, fmt = v => num(v), ref, second, width = 600, title = '', labels }) {
   const H = 210, top = 20, bottom = 24;
@@ -153,7 +155,7 @@ export function chart(items, { type = 'bar', max, fmt = v => num(v), ref, second
   const slot = iw / items.length, x = i => left + slot * (i + .5), y = v => top + ih * (1 - Math.min(v, top1) / top1);
   let g = ticks.map(t => `<line class="grid" x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${left - 8}" y="${y(t) + 4}" text-anchor="end">${esc(fmt(t))}</text>`).join('');
   const every = Math.ceil(Math.max(...items.map(i => i.label.length)) * 7.2 / slot) || 1;
-  // etykiety liczone od końca, żeby najnowszy okres był zawsze podpisany
+  // labels counted from the end, so that the newest period always has one
   items.forEach((it, i) => { if (it.label && (labels === 'all' || (items.length - 1 - i) % every === 0)) g += `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(it.label)}</text>`; });
 
   if (type === 'bar') {
@@ -176,7 +178,7 @@ export function chart(items, { type = 'bar', max, fmt = v => num(v), ref, second
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${g}</svg>`;
 }
 
-/** Wykresy z gęstymi punktami: data-near="klucz" na svg, a tu funkcja (x, y) → {x, y, d, tip} | null. */
+/** Charts with dense points: data-near="key" on the svg, and here a function (x, y) → {x, y, d, tip} | null. */
 export const pickers = new Map();
 
 export function initTooltip() {

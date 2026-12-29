@@ -1,39 +1,39 @@
-// Pole daty i godziny w formacie rrrr/mm/dd gg:mm z własnym kalendarzem.
-// Pola wbudowane w przeglądarkę pokazują datę według jej języka i nie da się tego zmienić.
+// Date and time field in the yyyy/mm/dd hh:mm format with its own calendar.
+// The fields built into browsers show dates according to the browser language, and that can't be changed.
 import * as L from './logic.js';
 import { date, moment, icon, DAYS } from './ui.js';
 import { tr } from './i18n.js';
 
 const two = v => String(v).padStart(2, '0');
 
-/** Poprawia i sprawdza wpisany tekst; null, gdy to nie jest prawdziwa data. Bez zer też działa: 2026/5/3 8:05. */
+/** Tidies up and checks the typed text; null if it isn't a real date. Works without zeros too: 2026/5/3 8:05. */
 export function readDate(text, time) {
   const m = /^\s*(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2})\D+(\d{1,2}))?\s*$/.exec(text);
   if (!m || (m[4] != null) !== time) return null;
   const day = `${m[1]}/${two(m[2])}/${two(m[3])}`;
   if (+m[1] < 2000 || +m[1] > 2099 || +m[2] < 1 || +m[2] > 12 || +m[4] > 23 || +m[5] > 59) return null;
-  if (date(L.dn(day)) !== day) return null; // np. 30 lutego
+  if (date(L.dn(day)) !== day) return null; // e.g. February 30
   return time ? `${day} ${two(m[4])}:${two(m[5])}` : day;
 }
-/** Tekst pola na milisekundy, w strefie czasowej urządzenia. */
+/** Field text to milliseconds, in the time zone of the device. */
 export const toMs = text => { const [y, m, d, h, i] = text.split(/\D/).map(Number); return new Date(y, m - 1, d, h || 0, i || 0).getTime(); };
 export const toIso = text => (readDate(text, false) || '').replaceAll('/', '-');
 
-/** min i max w tym samym formacie co wartość, więc porównuje się je jak tekst. */
+/** min and max have the same format as the value, so they can be compared as text. */
 export function dateField(name, value, { time = false, min = '2000/01/01', max = '2099/12/31 23:59', required = false } = {}) {
   return `<span class="datefield"><input type="text" name="${name}" value="${value}" data-date="${time ? 'time' : 'day'}" data-min="${min}" data-max="${max}" ${required ? 'required' : ''}
-    inputmode="numeric" autocomplete="off" maxlength="${time ? 16 : 10}" placeholder="${tr`rrrr/mm/dd${time ? tr(' gg:mm') : ''}`}"><button type="button" class="round" data-act="calendar" aria-label="${tr('Kalendarz')}" aria-expanded="false">${icon('calendar')}</button></span>`;
+    inputmode="numeric" autocomplete="off" maxlength="${time ? 16 : 10}" placeholder="${tr`yyyy/mm/dd${time ? tr(' hh:mm') : ''}`}"><button type="button" class="round" data-act="calendar" aria-label="${tr('Calendar')}" aria-expanded="false">${icon('calendar')}</button></span>`;
 }
 
-/** Sprawdza pole i ustawia komunikat błędu; zwraca poprawioną datę albo null. */
+/** Checks the field and sets the error message; returns the tidied date or null. */
 export function checkDate(el) {
   const time = el.dataset.date === 'time', v = readDate(el.value, time), { min, max } = el.dataset;
-  el.setCustomValidity(!el.value.trim() ? '' : !v ? tr`Wpisz datę jako rrrr/mm/dd${time ? tr(' gg:mm') : ''}, np. ${time ? moment(Date.now()) : moment(Date.now()).slice(0, 10)}`
-    : v < min ? tr`Najwcześniej ${min}` : v > max ? tr`Najpóźniej ${max}` : '');
+  el.setCustomValidity(!el.value.trim() ? '' : !v ? tr`Enter the date as yyyy/mm/dd${time ? tr(' hh:mm') : ''}, e.g. ${time ? moment(Date.now()) : moment(Date.now()).slice(0, 10)}`
+    : v < min ? tr`${min} at the earliest` : v > max ? tr`${max} at the latest` : '');
   return v;
 }
 
-/** Ukośniki, spacja i dwukropek wstawiają się same podczas pisania. */
+/** Slashes, the space and the colon are inserted while typing. */
 function mask(text, time) {
   const size = time ? [4, 2, 2, 2, 2] : [4, 2, 2], sep = ['/', '/', ' ', ':'], parts = [''];
   for (const c of text) {
@@ -47,7 +47,7 @@ function mask(text, time) {
 }
 
 const field = e => e.target.matches?.('input[data-date]') ? e.target : null;
-document.addEventListener('beforeinput', e => { // cyfra w środku gotowej daty zastępuje następną, jak w zwykłym polu daty
+document.addEventListener('beforeinput', e => { // a digit typed inside a complete date replaces the next one, as in a regular date field
   const el = field(e);
   if (!el || e.inputType !== 'insertText' || !/^\d$/.test(e.data || '')) return;
   let at = el.selectionStart;
@@ -67,9 +67,9 @@ document.addEventListener('input', e => {
 }, true);
 document.addEventListener('change', e => { const el = field(e), v = el && checkDate(el); if (v) el.value = v; }, true);
 
-// ---------- kalendarz ----------
+// ---------- calendar ----------
 
-/** Miesiąc do wyboru w elemencie box; pick(n) dostaje numer dnia. */
+/** A month to pick from, rendered in box; pick(n) gets the day number. */
 export function calendar(box, { view, selected, min, max, pick }) {
   const y = L.yearOf(view), m = L.monthOf(view), first = L.firstOfMonth(y, m), next = L.firstOfMonth(y, m + 1);
   const nav = (n, ic, name, off) => `<button type="button" class="round" data-view="${n}" aria-label="${name}" ${off ? 'disabled' : ''}>${icon(ic)}</button>`;
@@ -77,7 +77,7 @@ export function calendar(box, { view, selected, min, max, pick }) {
   for (let n = first; n < next; n++) {
     days += `<button type="button" data-n="${n}" ${n === first ? `style="grid-column:${L.weekday(n) + 1}"` : ''} ${n === selected ? 'aria-current="date"' : ''} ${n < min || n > max ? 'disabled' : ''} aria-label="${date(n)}">${n - first + 1}</button>`;
   }
-  box.innerHTML = `<div class="calhead">${nav(L.firstOfMonth(y, m - 1), 'left', tr('Poprzedni miesiąc'), first <= min)}<b>${date(first).slice(0, 7)}</b>${nav(next, 'right', tr('Następny miesiąc'), next > max)}</div>
+  box.innerHTML = `<div class="calhead">${nav(L.firstOfMonth(y, m - 1), 'left', tr('Previous month'), first <= min)}<b>${date(first).slice(0, 7)}</b>${nav(next, 'right', tr('Next month'), next > max)}</div>
     <div class="caldays">${DAYS.map(d => `<small>${d}</small>`).join('')}${days}</div>`;
   box.onclick = e => {
     const b = e.target.closest('button');
@@ -86,7 +86,7 @@ export function calendar(box, { view, selected, min, max, pick }) {
   };
 }
 
-/** Otwiera lub zamyka kalendarz pod polem. */
+/** Opens or closes the calendar below the field. */
 export function toggleCalendar(btn) {
   const el = btn.parentNode.querySelector('input'), label = btn.closest('label'), old = label.nextElementSibling;
   btn.setAttribute('aria-expanded', !old?.matches('.calendar'));
@@ -110,7 +110,7 @@ export function toggleCalendar(btn) {
     const list = (count, value, name) => `<select aria-label="${name}">${[...Array(count)].map((_, i) => `<option ${two(i) === value ? 'selected' : ''}>${two(i)}</option>`).join('')}</select>`;
     const row = document.createElement('div');
     row.className = 'caltime';
-    row.innerHTML = `<span>${tr`Godzina</span>${list(24, start.slice(11, 13), tr('Godzina'))}<b>:</b>${list(60, start.slice(14, 16), tr('Minuta'))}`}`;
+    row.innerHTML = `<span>${tr`Time</span>${list(24, start.slice(11, 13), tr('Hour'))}<b>:</b>${list(60, start.slice(14, 16), tr('Minute'))}`}`;
     row.onchange = () => { const [h, i] = row.querySelectorAll('select'); put(`${(current() || now).slice(0, 10)} ${h.value}:${i.value}`); };
     box.append(row);
   };

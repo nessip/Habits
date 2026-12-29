@@ -1,10 +1,10 @@
 <?php
-// Service worker. Wersja wynika z dat plików, więc wgranie nowych plików samo odświeża aplikację na telefonie.
+// Service worker. The version comes from file dates, so uploading new files refreshes the app on the phone by itself.
 declare(strict_types=1);
 header('Content-Type: text/javascript; charset=utf-8');
 header('Cache-Control: no-cache');
 
-$files = array_merge(['index.html', 'manifest.webmanifest', 'manifest.en.webmanifest'], glob('css/*.css') ?: [], glob('js/*.js') ?: [], glob('icons/*.png') ?: []);
+$files = array_merge(['index.html', 'manifest.webmanifest', 'manifest.pl.webmanifest'], glob('css/*.css') ?: [], glob('js/*.js') ?: [], glob('icons/*.png') ?: []);
 $version = '';
 foreach ($files as $file) {
     $version .= $file . filemtime($file) . filesize($file);

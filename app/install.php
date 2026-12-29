@@ -9,7 +9,7 @@ require __DIR__ . '/lib/lang.php';
 lang(browser_lang());
 lang(is_string($_GET['lang'] ?? null) ? $_GET['lang'] : null);
 if (!extension_loaded('pdo_mysql') || !extension_loaded('mbstring')) {
-    exit(tr('Potrzebne jest PHP 8.0 lub nowsze z rozszerzeniami pdo_mysql i mbstring. Zmień wersję PHP w panelu hostingu.'));
+    exit(tr('PHP 8.0 or later with the pdo_mysql and mbstring extensions is required. Change the PHP version in your hosting panel.'));
 }
 require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/auth.php';
@@ -19,8 +19,8 @@ if (config()) {
     exit;
 }
 
-/** Kod w pliku na serwerze potwierdza, że instaluje właściciel, a nie ktoś obcy. */
-const CODE_FILE = __DIR__ . '/lib/kod-instalacji.php';
+/** The code in a file on the server proves that the owner is installing, not a stranger. */
+const CODE_FILE = __DIR__ . '/lib/install-code.php';
 if (!is_file(CODE_FILE)) {
     @file_put_contents(CODE_FILE, '<?php // ' . bin2hex(random_bytes(8)) . "\n");
 }
@@ -33,19 +33,19 @@ $f = array_map(static fn($v) => is_string($v) ? $v : '', $_POST) + ['db_host' =>
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if ($code_ok === '' || !hash_equals($code_ok, trim($f['code'] ?? ''))) {
-            throw new AppError('Nieprawidłowy kod instalacji. Skopiuj go z pliku lib/kod-instalacji.php na serwerze.');
+            throw new AppError('Wrong installation code. Copy it from the file lib/install-code.php on the server.');
         }
         $pass = $f['password'] ?? '';
         check_password($pass);
         if ($pass !== ($f['password2'] ?? '')) {
-            throw new AppError('Hasła do aplikacji się różnią.');
+            throw new AppError("The app passwords don't match.");
         }
         if (!preg_match('/^[a-z0-9_]{0,20}$/i', $f['db_prefix'])) {
-            throw new AppError('Prefiks tabel może zawierać tylko litery, cyfry i podkreślenie.');
+            throw new AppError('The table prefix may contain only letters, digits and underscores.');
         }
         [$host, $port] = array_pad(explode(':', trim($f['db_host']), 2), 2, '');
         if (!preg_match('/^[\w.\-]+$/', $host) || !preg_match('/^\d*$/', $port) || !preg_match('/^[\w\-]+$/', trim($f['db_name']))) {
-            throw new AppError('Sprawdź adres serwera i nazwę bazy.');
+            throw new AppError('Check the server address and the database name.');
         }
         $config = [
             'db_host'   => $host,
@@ -58,23 +58,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo = connect($config);
         } catch (PDOException $e) {
-            throw new AppError('Nie udało się połączyć z bazą: {0}', $e->getMessage());
+            throw new AppError('Could not connect to the database: {0}', $e->getMessage());
         }
         try {
             create_schema($pdo, $config['db_prefix']);
         } catch (PDOException $e) {
-            throw new AppError('Nie udało się założyć tabel: {0}', $e->getMessage());
+            throw new AppError('Could not create the tables: {0}', $e->getMessage());
         }
-        // INSERT IGNORE: ponowna instalacja na istniejącej bazie zachowuje dane, zmienia tylko hasło
+        // INSERT IGNORE: installing again on an existing database keeps the data and changes only the password
         $settings = '`' . $config['db_prefix'] . 'settings`';
         $pdo->exec("INSERT IGNORE INTO $settings (k, v) VALUES ('rev', '1'), ('reset_rev', '0'), ('schema', '" . SCHEMA_VERSION . "')");
         $pdo->prepare("INSERT IGNORE INTO $settings (k, v) VALUES ('prefs', ?)")->execute([json_encode(['lang' => lang()])]);
         $pdo->prepare("REPLACE INTO $settings (k, v) VALUES ('pass_hash', ?)")->execute([password_hash($pass, PASSWORD_DEFAULT)]);
 
-        $code = "<?php\n// " . tr('Dane dostępowe. Nie udostępniaj tego pliku.') . "\n// "
-              . tr("Zapomniane hasło: dopisz 'reset_password' => 'nowe hasło', zaloguj się nim i usuń ten wpis.") . "\n"
+        $code = "<?php\n// " . tr('Access details. Do not share this file.') . "\n// "
+              . tr("Forgotten password: add 'reset_password' => 'new password', log in with it and remove this line.") . "\n"
               . 'return ' . var_export($config, true) . ";\n";
-        umask(0077); // plik z hasłem do bazy od początku tylko dla właściciela
+        umask(0077); // the file with the database password is readable only by the owner from the start
         if (@file_put_contents(CONFIG_FILE, $code) === false) {
             $manual = $code;
         } else {
@@ -95,33 +95,33 @@ $h = static fn(?string $s) => htmlspecialchars((string)$s, ENT_QUOTES);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title><?= tr('Instalacja') ?> · Habits</title>
+<title><?= tr('Installation') ?> · Habits</title>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <main class="auth">
 <?php if ($manual): ?>
-  <h1><?= tr('Jeszcze jeden krok') ?></h1>
-  <p><?= tr('Baza jest gotowa, ale serwer nie pozwala zapisać pliku. Utwórz w tym folderze plik <b>config.php</b> z taką treścią, a potem <a href="./">otwórz aplikację</a>.') ?></p>
+  <h1><?= tr('One more step') ?></h1>
+  <p><?= tr('The database is ready, but the server doesn\'t allow saving the file. Create a file named <b>config.php</b> in this folder with the content below, then <a href="./">open the app</a>.') ?></p>
   <textarea rows="14" readonly><?= $h($manual) ?></textarea>
 <?php else: ?>
   <p class="muted"><?= lang() === 'pl' ? 'Polski · <a href="?lang=en">English</a>' : '<a href="?lang=pl">Polski</a> · English' ?></p>
-  <h1><?= tr('Instalacja') ?></h1>
-  <p class="muted"><?= tr('Podaj dane bazy MariaDB z panelu hostingu i wymyśl hasło do aplikacji.') ?></p>
+  <h1><?= tr('Installation') ?></h1>
+  <p class="muted"><?= tr('Enter the MariaDB database details from your hosting panel and choose a password for the app.') ?></p>
   <?php if ($error): ?><p class="error" role="alert"><?= $h($error) ?></p><?php endif ?>
   <form method="post" class="form">
-    <label><?= tr('Kod instalacji') ?><input name="code" required autocomplete="off" value="<?= $h($f['code'] ?? '') ?>"></label>
-    <p class="hint"><?= $code_ok !== '' ? tr('Otwórz przez FTP lub menedżer plików <b>lib/kod-instalacji.php</b> i przepisz ciąg po znakach //.')
-      : tr('Utwórz na serwerze plik <b>lib/kod-instalacji.php</b> z jednym wierszem: <b>&lt;?php // twoj-dowolny-kod</b> (co najmniej 10 znaków, bez spacji) i wpisz tu ten kod.') ?></p>
-    <label><?= tr('Serwer bazy') ?><input name="db_host" required value="<?= $h($f['db_host']) ?>"></label>
-    <label><?= tr('Nazwa bazy') ?><input name="db_name" required value="<?= $h($f['db_name']) ?>"></label>
-    <label><?= tr('Użytkownik bazy') ?><input name="db_user" required autocomplete="off" value="<?= $h($f['db_user']) ?>"></label>
-    <label><?= tr('Hasło do bazy') ?><input name="db_pass" type="password" autocomplete="off"></label>
-    <label><?= tr('Prefiks tabel') ?><input name="db_prefix" value="<?= $h($f['db_prefix']) ?>"></label>
+    <label><?= tr('Installation code') ?><input name="code" required autocomplete="off" value="<?= $h($f['code'] ?? '') ?>"></label>
+    <p class="hint"><?= $code_ok !== '' ? tr('Open <b>lib/install-code.php</b> over FTP or in the file manager and copy the text after the // characters.')
+      : tr('Create the file <b>lib/install-code.php</b> on the server with one line: <b>&lt;?php // any-code-you-like</b> (at least 10 characters, no spaces) and enter that code here.') ?></p>
+    <label><?= tr('Database server') ?><input name="db_host" required value="<?= $h($f['db_host']) ?>"></label>
+    <label><?= tr('Database name') ?><input name="db_name" required value="<?= $h($f['db_name']) ?>"></label>
+    <label><?= tr('Database user') ?><input name="db_user" required autocomplete="off" value="<?= $h($f['db_user']) ?>"></label>
+    <label><?= tr('Database password') ?><input name="db_pass" type="password" autocomplete="off"></label>
+    <label><?= tr('Table prefix') ?><input name="db_prefix" value="<?= $h($f['db_prefix']) ?>"></label>
     <hr>
-    <label><?= tr('Hasło do aplikacji (min. {0} znaków)', MIN_PASSWORD) ?><input name="password" type="password" minlength="<?= MIN_PASSWORD ?>" required autocomplete="new-password"></label>
-    <label><?= tr('Powtórz hasło') ?><input name="password2" type="password" required autocomplete="new-password"></label>
-    <button class="btn primary"><?= tr('Zainstaluj') ?></button>
+    <label><?= tr('App password (min. {0} characters)', MIN_PASSWORD) ?><input name="password" type="password" minlength="<?= MIN_PASSWORD ?>" required autocomplete="new-password"></label>
+    <label><?= tr('Repeat password') ?><input name="password2" type="password" required autocomplete="new-password"></label>
+    <button class="btn primary"><?= tr('Install') ?></button>
   </form>
 <?php endif ?>
 </main>

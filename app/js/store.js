@@ -1,50 +1,50 @@
-// Stan aplikacji: kopia lokalna + kolejka zmian. Działa offline, zmiany wysyła przy pierwszej okazji.
+// App state: a local copy plus a queue of changes. Works offline and sends the changes at the first opportunity.
 import { dn } from './logic.js';
 import { tr, LANG } from './i18n.js';
 
 const DATA = 'habits.data', OP = 'habits.op.', OLD_QUEUE = 'habits.queue';
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* brak miejsca: zostaje pamięć */ } };
+const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* no space left: memory still works */ } };
 
 const empty = () => ({ rev: 0, habits: [], entries: {}, sessions: {}, events: {}, runs: {}, visits: {}, timer: null, prefs: { day_start: 0, sound: true, wake: true, notify: false } });
-// Zwiększ po każdej zmianie w danych z serwera. Kopia zapisana przez starszy kod mogła pominąć nowe
-// rodzaje danych, a mimo to przesunąć numer rev, więc trzeba pobrać wszystko od nowa.
+// Increase after every change in the data from the server. A copy saved by older code may have skipped new
+// kinds of data and still moved the rev number forward, so everything has to be fetched again.
 const FORMAT = 6;
 let base = { ...empty(), ...read(DATA, {}) };
 const cached = base.rev > 0;
 if (base.format !== FORMAT) Object.assign(base, { rev: 0, format: FORMAT });
 
-// Każda niewysłana zmiana ma własny klucz, więc dwie otwarte karty nie nadpisują sobie kolejki.
+// Every unsent change has its own key, so two open tabs don't overwrite each other's queue.
 let queue = [];
-const unsaved = new Set(); // zmiany tylko w pamięci, gdy zabrakło miejsca
+const unsaved = new Set(); // changes kept only in memory when there was no space left
 const opKey = op => OP + op.ts + '.' + op.id;
-const stamp = () => Math.max(Date.now(), (queue.at(-1)?.ts || 0) + 1); // kolejność wykonania
+const stamp = () => Math.max(Date.now(), (queue.at(-1)?.ts || 0) + 1); // order of execution
 const storedKeys = () => Object.keys(localStorage).filter(k => k.startsWith(OP));
 
 function save(op) {
   try { localStorage.setItem(opKey(op), JSON.stringify(op)); } catch { unsaved.add(op.id); }
 }
 function drop(ops) {
-  for (const op of ops) { try { localStorage.removeItem(opKey(op)); } catch { /* brak dostępu */ } unsaved.delete(op.id); }
+  for (const op of ops) { try { localStorage.removeItem(opKey(op)); } catch { /* no access */ } unsaved.delete(op.id); }
   const ids = new Set(ops.map(o => o.id));
   queue = queue.filter(o => !ids.has(o.id));
 }
-/** Dokłada zmiany zapisane przez inne karty. */
+/** Adds the changes saved by other tabs. */
 function adopt() {
   const known = new Set(queue.map(o => o.id));
   let keys = [];
-  try { keys = storedKeys(); } catch { /* brak dostępu */ }
+  try { keys = storedKeys(); } catch { /* no access */ }
   const added = keys.map(k => read(k, null)).filter(o => o && !known.has(o.id));
   if (added.length) queue = [...queue, ...added].sort((a, b) => a.ts - b.ts);
   return added.length > 0;
 }
 adopt();
-for (const op of read(OLD_QUEUE, [])) { // kolejka zapisana przez starszą wersję
+for (const op of read(OLD_QUEUE, [])) { // a queue saved by an older version
   if (queue.some(o => o.id === op.id)) continue;
   queue.push({ ...op, ts: stamp() });
   save(queue.at(-1));
 }
-if (!unsaved.size) try { localStorage.removeItem(OLD_QUEUE); } catch { /* brak dostępu */ }
+if (!unsaved.size) try { localStorage.removeItem(OLD_QUEUE); } catch { /* no access */ }
 
 let flying = null;
 
@@ -56,7 +56,7 @@ export const pending = () => queue.filter(o => o.t !== 'visit').length;
 export const uuid = () => crypto.randomUUID ? crypto.randomUUID()
   : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 
-/** Składa widok z danych serwera i jeszcze niewysłanych zmian. */
+/** Builds the view from the server data and the changes not sent yet. */
 function build() {
   const byId = new Map();
   for (const h of base.habits) {
@@ -74,7 +74,7 @@ function build() {
     const h = byId.get(id), n = dn(day);
     h?.entries.set(n, { value: Math.max(0, (h.entries.get(n)?.value || 0) + delta), skipped: 0 });
   };
-  /** Jak trim_log() na serwerze: gdy suma dnia spadnie o cut, tyle samo tracą najnowsze wpisy z godziną. */
+  /** Same as trim_log() on the server: when the day total drops by cut, the newest timed entries lose the same amount. */
   const trim = (id, day, cut) => {
     const log = cut < 0.01 ? [] : [...events].filter(([k, [d, a]]) => d === day && a > 0 && +k.split('|')[0] === id);
     for (const [k, [, a]] of log.sort((x, y) => y[0].split('|')[1] - x[0].split('|')[1])) {
@@ -149,7 +149,7 @@ export async function api(action, body = {}) {
       body: payload, signal: ctrl.signal, credentials: 'same-origin', keepalive: payload.length < 60000,
     });
     const data = await res.json();
-    if (!res.ok) throw Object.assign(new Error(data.error || tr('Błąd serwera.')), { need: data.need, status: res.status });
+    if (!res.ok) throw Object.assign(new Error(data.error || tr('Server error.')), { need: data.need, status: res.status });
     return data;
   } finally { clearTimeout(t); }
 }
@@ -166,7 +166,7 @@ function merge(r) {
   Object.assign(base, { habits: r.habits, timer: r.timer, prefs: r.prefs, rev: r.rev });
 }
 
-/** Wysyła kolejkę i pobiera zmiany z innych urządzeń. Zwraca true przy powodzeniu. */
+/** Sends the queue and fetches changes from other devices. Returns true on success. */
 export async function sync() {
   if (flying) { await flying; if (!queue.length) return state.online && !state.need; }
   if (flying) return flying;
@@ -176,7 +176,7 @@ export async function sync() {
     try {
       const r = await api('sync', { ops, since: base.rev });
       merge(r);
-      // starsza odpowiedź z tej karty nie zastąpi nowszej, zapisanej przez inną
+      // an older response in this tab must not replace a newer one saved by another tab
       if (r.full || !(read(DATA, {}).rev > base.rev)) write(DATA, base);
       drop(ops);
       Object.assign(state, { online: true, failed: false, error: null, need: null, loaded: true });
@@ -185,10 +185,10 @@ export async function sync() {
       return true;
     } catch (e) {
       state.need = e.need || null;
-      if (state.need === 'login') { // wylogowane zdalnie lub po czasie: usuń dane z urządzenia, zostaw tylko niewysłane zmiany
+      if (state.need === 'login') { // logged out remotely or by timeout: remove the data from the device, keep only the unsent changes
         localStorage.removeItem(DATA);
         base = { ...empty(), format: FORMAT };
-        const kept = new Set(storedKeys()); // wylogowanie w innej karcie mogło skasować kolejkę
+        const kept = new Set(storedKeys()); // logging out in another tab may have cleared the queue
         queue = queue.filter(o => kept.has(opKey(o)) || unsaved.has(o.id));
         state.loaded = false;
         build();
@@ -206,7 +206,7 @@ export async function sync() {
   return ok;
 }
 
-/** Zapis od razu widoczny na ekranie, wysyłany w tle. */
+/** A change visible right away and sent in the background. */
 export function push(...ops) {
   for (const o of ops) {
     queue.push({ id: uuid(), ...o, ts: stamp() });
@@ -217,7 +217,7 @@ export function push(...ops) {
   return sync();
 }
 
-/** Zmiany nawyków wymagają połączenia: bez niego nic nie zostaje w kolejce. */
+/** Changes to habits need a connection: without it nothing stays in the queue. */
 export async function pushOnline(...ops) {
   const first = stamp();
   ops = ops.map((o, i) => ({ id: uuid(), ...o, ts: first + i }));
@@ -227,7 +227,7 @@ export async function pushOnline(...ops) {
   try {
     let ok = await sync();
     if (ok && queue.some(o => ops.includes(o))) ok = await sync();
-    if (!ok) throw new Error(state.error || tr('Brak połączenia. Spróbuj ponownie, gdy wróci internet.'));
+    if (!ok) throw new Error(state.error || tr("No connection. Try again when you're back online."));
     if (errors.length) throw Object.assign(new Error(errors[0]), { rejected: true });
   } finally {
     onReject = prev;
@@ -244,7 +244,7 @@ export function wipe() {
   build();
 }
 
-// Inna karta dopisała zmianę (pokaż ją od razu) albo już ją wysłała (pobierz wynik).
+// Another tab has added a change (show it right away) or has already sent it (fetch the result).
 window.addEventListener('storage', e => {
   if (!e.key?.startsWith(OP)) return;
   if (e.newValue === null) sync();

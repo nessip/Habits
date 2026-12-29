@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/lang.php';
 
-const SCHEMA_VERSION = 7; // wersja 6 dodała nieużywaną już kolumnę habits.past_years
+const SCHEMA_VERSION = 7; // version 6 added the column habits.past_years, which is no longer used
 const CONFIG_FILE = __DIR__ . '/../config.php';
 
-/** Błąd, którego treść można pokazać użytkownikowi. */
+/** An error whose message can be shown to the user. */
 class AppError extends RuntimeException
 {
     public function __construct(string $text, string|int ...$values)
@@ -47,7 +47,7 @@ function db(): PDO
     return $pdo;
 }
 
-/** Zapytanie; {nazwa} zamienia się na nazwę tabeli z prefiksem z config.php. */
+/** Runs a query; {name} becomes the table name with the prefix from config.php. */
 function q(string $sql, array $params = []): PDOStatement
 {
     $prefix = config()['db_prefix'] ?? 'hb_';
@@ -68,17 +68,17 @@ function set_setting(string $key, string $value): void
     q('INSERT INTO {settings} (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$key, $value]);
 }
 
-/** Po wgraniu nowszych plików dostosowuje istniejącą bazę. Dane zostają. */
+/** Adapts an existing database after newer files are uploaded. The data stays. */
 function migrate(): void
 {
     if ((int)setting('schema') >= SCHEMA_VERSION) {
         return;
     }
     if ((int)db()->query("SELECT GET_LOCK('habits_migrate', 20)")->fetchColumn() !== 1) {
-        throw new AppError('Trwa aktualizacja bazy. Spróbuj za chwilę.');
+        throw new AppError('The database is being updated. Try again in a moment.');
     }
     if ((int)setting('schema') < SCHEMA_VERSION) {
-        create_schema(db(), config()['db_prefix'] ?? 'hb_'); // dokłada brakujące tabele
+        create_schema(db(), config()['db_prefix'] ?? 'hb_'); // adds missing tables
         q("ALTER TABLE {habits} MODIFY type ENUM('check','count','time','bad','run') NOT NULL");
         q("ALTER TABLE {plans} MODIFY freq ENUM('daily','days','weekly','yearly','monthly') NOT NULL");
         if (!q("SHOW COLUMNS FROM {habits} LIKE 'hidden'")->fetch()) {

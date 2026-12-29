@@ -33,7 +33,7 @@ It is plain PHP and vanilla JavaScript. There is no Composer, npm, Docker or bui
 
 1. Create an empty database in your hosting panel and enable an SSL certificate for the domain.
 2. Upload the **contents** of the `app` folder to the domain's directory, including the hidden `.htaccess` files (there is one in `lib/` too). If your host put its own `index.php` or `index.html` there, delete it.
-3. Open the site right away. The installer uses your browser's language (Polish or English) and has a switch at the top. It asks for a code, which it has just saved on the server in `lib/kod-instalacji.php`. Copy the text after `//`, enter your database details and choose a password for the app. The installer creates the tables and then locks itself.
+3. Open the site right away. The installer uses your browser's language (Polish or English) and has a switch at the top. It asks for a code, which it has just saved on the server in `lib/install-code.php`. Copy the text after `//`, enter your database details and choose a password for the app. The installer creates the tables and then locks itself.
 4. Check that `https://your-domain/lib/schema.sql` returns a 403 error. If you can see the file, your server ignores `.htaccess` (plain nginx does, for example), and you need to block `lib/` and `config.php` in the server configuration.
 
 ## Updating
@@ -57,7 +57,7 @@ Upload the new files over the old ones and leave `config.php` in place. The data
 
 Switch between English and Polish in Settings. The choice applies to all your devices. Habit names and units stay as you typed them.
 
-The translations are in `app/js/en.js` and `app/lib/en.php`, keyed by the original Polish text.
+The code is written in English. The Polish texts are in `app/js/pl.js` and `app/lib/pl.php`, keyed by the English ones.
 
 ## Backup and password
 
@@ -83,15 +83,14 @@ The translations are in `app/js/en.js` and `app/lib/en.php`, keyed by the origin
 | `app/api.php` | API |
 | `app/install.php` | Installer |
 | `app/lib/` | Database, login, saving data, widget API |
+| `app/lib/schema.sql` | Database tables, with comments |
 | `app/js/logic.js` | Calculations: goals, streaks, scores |
 | `app/js/store.js` | Offline work and sync |
 | `app/js/app.js`, `editor.js`, `stats.js`, `track.js`, `visits.js` | Screens |
 | `app/js/*charts.js` | Charts |
 | `app/js/widget.js` | iPhone widget script |
-| `app/js/i18n.js`, `en.js`, `app/lib/lang.php`, `en.php` | Language selection and English texts |
+| `app/js/i18n.js`, `pl.js`, `app/lib/lang.php`, `pl.php` | Language selection and Polish texts |
 | `app/sw.php` | Service worker |
-
-Comments in the code are in Polish.
 
 ## License
 

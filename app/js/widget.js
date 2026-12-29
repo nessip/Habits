@@ -1,9 +1,9 @@
-// Widget nawyków dla aplikacji Scriptable (iOS 17 lub nowszy). Ten plik zawiera Twój klucz: nikomu go nie wysyłaj.
+// Habits widget for the Scriptable app (iOS 17 or later). This file contains your key: don't send it to anyone.
 const URL_API = '__URL__', KEY = '__KEY__';
-let english = '__LANG__' === 'en'; // potem język z ustawień aplikacji
+let english = '__LANG__' === 'en'; // later the language from the app settings
 
 const files = FileManager.local(), cache = files.joinPath(files.documentsDirectory(), 'habits-widget.json');
-const say = (pl, en) => english ? en : pl;
+const say = (en, pl) => english ? en : pl;
 const number = v => english ? (Math.round(v * 100) / 100).toLocaleString('en-US') : String(Math.round(v * 100) / 100).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))(?<!,\d*)/g, ' ');
 
 async function call(body) {
@@ -23,14 +23,14 @@ let data = null, problem = '';
 try {
   data = await call(action?.startsWith('add:') ? { h: Number(action.slice(4)), id: UUID.string() } : {});
 } catch (e) {
-  problem = e.fromServer ? e.message : say('Brak połączenia', 'No connection');
-  // przycisk ze starego widgetu albo brak sieci: pokaż to, co wiadomo
+  problem = e.fromServer ? e.message : say('No connection', 'Brak połączenia');
+  // a button from an old widget or no network: show what is known
   try { data = await call({}); } catch { if (files.fileExists(cache)) data = JSON.parse(files.readString(cache)); }
 }
 
 if (data?.lang) english = data.lang === 'en';
 
-// Parametr widgetu: nazwy nawyków po przecinku. Pusty = kolejne nawyki z ekranu głównego.
+// Widget parameter: habit names separated by commas. Empty = the habits from the home screen, in order.
 const wanted = String(args.widgetParameter || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 const all = data?.habits || [];
 const chosen = wanted.length ? wanted.map(n => all.find(h => h.name.toLowerCase() === n)).filter(Boolean) : all.filter(h => !h.hidden);
@@ -40,10 +40,10 @@ const [columns, rows] = small ? [1, 1] : family === 'medium' ? [2, 2] : family =
 
 function lines(h) {
   const unit = h.unit ? ' ' + h.unit : '';
-  if (h.type === 'bad') return [`${say('Dziś', 'Today')} ${number(h.value)}${unit}`];
-  if (h.freq === 'yearly') return [`${say('Dziś', 'Today')} ${number(h.value)}${unit}`, `${say('Miesiąc', 'Month')} ${number(h.month)} / ${number(Math.ceil(h.monthNeed))}`];
-  const today = h.type === 'check' ? (h.done ? say('Zrobione', 'Done') : say('Do zrobienia', 'To do')) : `${number(h.value)} / ${number(h.target)}${unit}`;
-  return h.need ? [`${h.times} ${h.freq === 'weekly' ? say(`z ${h.need} w tygodniu`, `of ${h.need} this week`) : say(`z ${h.need} w miesiącu`, `of ${h.need} this month`)}`, ...(h.type === 'check' ? [] : [`${say('Dziś', 'Today')} ${today}`])] : [today];
+  if (h.type === 'bad') return [`${say('Today', 'Dziś')} ${number(h.value)}${unit}`];
+  if (h.freq === 'yearly') return [`${say('Today', 'Dziś')} ${number(h.value)}${unit}`, `${say('Month', 'Miesiąc')} ${number(h.month)} / ${number(Math.ceil(h.monthNeed))}`];
+  const today = h.type === 'check' ? (h.done ? say('Done', 'Zrobione') : say('To do', 'Do zrobienia')) : `${number(h.value)} / ${number(h.target)}${unit}`;
+  return h.need ? [`${h.times} ${h.freq === 'weekly' ? say(`of ${h.need} this week`, `z ${h.need} w tygodniu`) : say(`of ${h.need} this month`, `z ${h.need} w miesiącu`)}`, ...(h.type === 'check' ? [] : [`${say('Today', 'Dziś')} ${today}`])] : [today];
 }
 
 function text(parent, value, size, bold, color = Color.white()) {
@@ -62,12 +62,12 @@ function button(parent, h) {
   b.centerAlignContent();
   b.backgroundColor = done ? new Color(h.color) : new Color('#ffffff', 0.2);
   text(b, h.type === 'check' ? '✓' : '+' + number(h.step), small ? 17 : 14, true, new Color('#ffffff', h.type === 'check' && !done ? 0.55 : 1));
-  if (!done) b.setAction(`${h.name}: ${h.type === 'check' ? say('zrobione', 'done') : say('dodaj ', 'add ') + number(h.step)}`, { id: 'add:' + h.id });
+  if (!done) b.setAction(`${h.name}: ${h.type === 'check' ? say('done', 'zrobione') : say('add ', 'dodaj ') + number(h.step)}`, { id: 'add:' + h.id });
 }
 
 const faint = new Color('#ffffff', 0.8);
 
-/** Mały widget: jeden nawyk na całej powierzchni. */
+/** Small widget: one habit on the whole surface. */
 function bigTile(s, h) {
   const top = s.addStack();
   top.centerAlignContent();
@@ -77,7 +77,7 @@ function bigTile(s, h) {
   s.addSpacer();
   text(s, h.name, 16, true);
   for (const line of lines(h)) text(s, line, 13, false, faint);
-  if (h.last) { // czas od ostatniego wpisu odświeża się sam
+  if (h.last) { // the time since the last entry updates by itself
     const d = s.addDate(new Date(h.last));
     d.applyRelativeStyle();
     d.font = Font.systemFont(13);
@@ -85,7 +85,7 @@ function bigTile(s, h) {
   }
 }
 
-/** Średni i duży widget: kilka nawyków obok siebie. */
+/** Medium and large widget: several habits side by side. */
 function tile(parent, h) {
   const s = parent.addStack();
   s.setPadding(8, 10, 8, 8);
@@ -114,7 +114,7 @@ if (small && shown[0]) {
 }
 w.setPadding(small ? 14 : 10, small ? 14 : 10, small ? 14 : 10, small ? 14 : 10);
 if (problem) text(w, problem, 11, true, new Color('#ffd60a'));
-if (!shown.length) text(w, wanted.length && data ? say('Sprawdź nazwę nawyku w parametrze widgetu', 'Check the habit name in the widget parameter') : data ? say('Brak nawyków', 'No habits') : say('Otwórz Habits i skopiuj skrypt ponownie', 'Open Habits and copy the script again'), 13, false).lineLimit = 4;
+if (!shown.length) text(w, wanted.length && data ? say('Check the habit name in the widget parameter', 'Sprawdź nazwę nawyku w parametrze widgetu') : data ? say('No habits', 'Brak nawyków') : say('Open Habits and copy the script again', 'Otwórz Habits i skopiuj skrypt ponownie'), 13, false).lineLimit = 4;
 if (small && shown[0]) bigTile(w, shown[0]);
 for (let r = 0; !small && r * columns < shown.length; r++) {
   if (r) w.addSpacer(8);

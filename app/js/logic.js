@@ -1,25 +1,25 @@
-// Czyste obliczenia: daty, plany, serie i skuteczność. Bez DOM i bez sieci.
-// Dni są liczbami całkowitymi (dni od 1970-01-01), żeby zmiana czasu niczego nie psuła.
+// Pure calculations: dates, plans, streaks and success rate. No DOM and no network.
+// Days are integers (days since 1970-01-01), so that daylight saving time breaks nothing.
 
 export const EPS = 0.01;
 const DAY_MS = 86400000;
 
 export const dn = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / DAY_MS;
 export const ds = n => new Date(n * DAY_MS).toISOString().slice(0, 10);
-export const weekday = n => (n + 3) % 7;            // 0 = poniedziałek
+export const weekday = n => (n + 3) % 7;            // 0 = Monday
 export const monday = n => n - weekday(n);
-export const utc = n => new Date(n * DAY_MS);       // do formatowania z timeZone: 'UTC'
+export const utc = n => new Date(n * DAY_MS);       // for formatting with timeZone: 'UTC'
 export const yearOf = n => utc(n).getUTCFullYear();
 export const monthOf = n => utc(n).getUTCMonth();
 export const firstOfMonth = (y, m) => Date.UTC(y, m, 1) / DAY_MS;
 
-/** Dzisiejszy dzień; dayStart = godzina, o której zaczyna się nowy dzień. */
+/** The current day; dayStart = the hour at which a new day begins. */
 export function todayNumber(dayStart = 0, now = new Date()) {
-  // godzina z zegara, a nie odjęty czas: w dniu zmiany czasu doba ma 23 lub 25 godzin
+  // the hour on the clock, not subtracted time: when the clocks change, a day has 23 or 25 hours
   return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY_MS - (now.getHours() < dayStart ? 1 : 0);
 }
 
-/** Plan nawyku w danym dniu albo null, gdy nawyk wtedy nie działał. */
+/** The plan of the habit on a given day, or null if the habit wasn't active then. */
 export function planOn(h, n) {
   if (n < h.start) return null;
   let p = h.plans[0];
@@ -27,7 +27,7 @@ export function planOn(h, n) {
   return p.active ? p : null;
 }
 
-/** Pierwszy dzień z danymi; dopisana historia może być starsza niż początek śledzenia. */
+/** First day with data; history added later may be older than the start of tracking. */
 export const firstDay = h => { let n = h.start; for (const [day, e] of h.entries) if (day < n && e.value > 0) n = day; return n; };
 
 export const isGoal = h => h.plans[0].freq === 'yearly';
@@ -35,10 +35,10 @@ export const isGoal = h => h.plans[0].freq === 'yearly';
 const NONE = { value: 0, skipped: 0 };
 export const entry = (h, n) => h.entries.get(n) || NONE;
 
-/** Złe nawyki i liczniki przerwy mają własne statystyki i nie wchodzą do wyniku dnia ani rankingu. */
+/** Bad habits and long timers have their own statistics and don't count towards the day score or the ranking. */
 export const isTracked = h => h.type === 'bad' || h.type === 'run';
 
-/** Czy tego dnia nawyk jest obowiązkowy (codzienny lub w wybrane dni). */
+/** Whether the habit is due that day (daily or on chosen days). */
 export function isDue(h, n) {
   const p = isTracked(h) ? null : planOn(h, n);
   return !!p && (p.freq === 'daily' || (p.freq === 'days' && (p.days >> weekday(n) & 1) === 1));
@@ -46,7 +46,7 @@ export function isDue(h, n) {
 
 export function isDone(h, n) {
   const p = planOn(h, n), e = h.entries.get(n);
-  if (n < h.start && h.type === 'check') return !!e && !e.skipped && e.value > 0; // historia sprzed początku śledzenia
+  if (n < h.start && h.type === 'check') return !!e && !e.skipped && e.value > 0; // history from before tracking started
   return !!p && p.freq !== 'yearly' && !!e && !e.skipped && e.value + EPS >= p.target;
 }
 
@@ -62,8 +62,8 @@ export function weekCount(h, n) {
 }
 
 /**
- * Rozliczenie nawyku "x razy w miesiącu" w miesiącu dnia n. Cel obowiązuje w pełnej wysokości od razu.
- * fair = false: zostało za mało dni (start pod koniec miesiąca, pominięcia, archiwum), więc brak wyniku nie psuje statystyk.
+ * Result of an "x times a month" habit in the month of day n. The full goal applies right away.
+ * fair = false: too few days were left (started late in the month, skipped days, archived), so a miss doesn't spoil the statistics.
  */
 export function monthInfo(h, n, today) {
   const mStart = firstOfMonth(yearOf(n), monthOf(n)), mEnd = firstOfMonth(yearOf(n), monthOf(n) + 1);
@@ -90,7 +90,7 @@ export function sum(h, a, b) {
   return s;
 }
 
-/** Wynik dnia: tylko nawyki codzienne i w wybrane dni; tygodniowe, miesięczne i roczne mają własne liczniki. */
+/** Day score: only daily habits and habits on chosen days; weekly, monthly and yearly ones have their own counters. */
 export function dayScore(habits, n) {
   let total = 0, done = 0, score = 0;
   const left = [];
@@ -103,12 +103,12 @@ export function dayScore(habits, n) {
   return { total, done, left, score: total ? score / total : null };
 }
 
-/** Plan do porównania: trwający dzień nie robi straty, póki się nie skończy. */
+/** Plan to compare with: the current day doesn't count as a loss until it is over. */
 export const fairPlan = (g, live) => g.plan - (live ? Math.max(0, g.target / (g.end - g.first) - g.today) : 0);
 
 /**
- * Cel roczny na dzień n. Wymóg miesięczny dopasowuje się do wyniku: to, czego brakuje na początku
- * miesiąca, dzielone jest po równo na pozostałe miesiące. Niepełny pierwszy miesiąc waży mniej.
+ * Yearly goal as of day n. The monthly requirement adapts to the result: what is missing at the start of
+ * the month is split evenly between the remaining months. An incomplete first month weighs less.
  */
 export function goalInfo(h, n) {
   const p = planOn(h, n);
@@ -129,18 +129,18 @@ export function goalInfo(h, n) {
   return {
     year, month, target: p.target, total, monthSum, monthNeed, today, first, end,
     dayNeed: Math.max(0, monthNeed - (monthSum - today)) / (mEnd - n),
-    left: mEnd - n, day: n, // dni do końca miesiąca razem z dniem n
+    left: mEnd - n, day: n, // days until the end of the month, including day n
     plan: p.target * elapsed / length,
     forecast: elapsed >= 7 ? total / elapsed * length : null,
     done: total + EPS >= p.target,
     monthDone: monthSum + EPS >= monthNeed,
-    single: mEnd === end && before < EPS, // cały cel został na jeden miesiąc, więc wymóg i cel to to samo
+    single: mEnd === end && before < EPS, // the whole goal is left for a single month, so the requirement and the goal are the same
   };
 }
 
 /**
- * Dzieli zakres na jednostki rozliczenia: dzień, tydzień (x razy w tygodniu) albo miesiąc (x razy w miesiącu, cel roczny).
- * got / exp to skuteczność. Trwający okres nie obniża wyniku, póki cel jest jeszcze osiągalny.
+ * Splits a range into units: a day, a week (x times a week) or a month (x times a month, yearly goal).
+ * got / exp is the success rate. The current period doesn't lower the result while its goal is still within reach.
  */
 export function units(h, a, b, today) {
   a = Math.max(a, h.start);
@@ -183,7 +183,7 @@ export function units(h, a, b, today) {
   return out.concat(monthUnits(h, a, b, today)).sort((x, y) => x.start - y.start);
 }
 
-/** Liczy się wynik całego miesiąca, z wagą części, która wpada w zakres: wpisy rzadko rozkładają się równo. */
+/** The result of the whole month counts, weighted by the part inside the range: entries are rarely spread evenly. */
 function monthUnits(h, a, b, today) {
   const out = [];
   for (let n = firstOfMonth(yearOf(a), monthOf(a)); n <= b; n = firstOfMonth(yearOf(n), monthOf(n) + 1)) {
@@ -206,8 +206,8 @@ function goalUnits(h, a, b, today) {
     const g = goalInfo(h, to);
     if (g) {
       const mFrom = Math.max(g.first, firstOfMonth(g.year, g.month));
-      const need = g.monthNeed * (to - n + 1) / (next - mFrom);  // część wymogu przypadająca na ten zakres
-      const exp = (to - n + 1) / 7;                              // waga jak "raz w tygodniu"
+      const need = g.monthNeed * (to - n + 1) / (next - mFrom);  // the part of the requirement that falls within this range
+      const exp = (to - n + 1) / 7;                              // weighs as much as "once a week"
       const got = need > 0 ? exp * Math.min(1, sum(h, n, to) / need) : exp;
       out.push({ kind: 'm', start: n, end: to, done: g.monthDone, pending: !g.monthDone && to === today, skipped: false, got, exp });
     }
@@ -216,14 +216,14 @@ function goalUnits(h, a, b, today) {
   return out;
 }
 
-/** Skuteczność w zakresie (0..1) albo null, gdy nie było czego rozliczać. */
+/** Success rate in a range (0..1), or null if there was nothing to measure. */
 export function rate(habits, a, b, today) {
   let got = 0, exp = 0;
   for (const h of [].concat(habits)) for (const u of units(h, a, b, today)) { got += u.got; exp += u.exp; }
   return exp > 0 ? Math.min(1, got / exp) : null;
 }
 
-/** Obecna i najdłuższa seria; kind: d = dni, w = tygodnie, m = miesiące. */
+/** Current and longest streak; kind: d = days, w = weeks, m = months. */
 export function streaks(h, today) {
   let cur = 0, best = 0, kind = 'd';
   for (const u of units(h, h.start, today, today)) {
@@ -245,7 +245,7 @@ export function perfectDays(habits, a, b, today) {
   return { count, cur, best };
 }
 
-/** Kubełki wykresu: dni do 31 dni, tygodnie do 120, dalej miesiące. */
+/** Chart buckets: days up to 31 days, weeks up to 120, then months. */
 export function buckets(a, b) {
   const len = b - a + 1, out = [];
   const kind = len <= 31 ? 'd' : len <= 120 ? 'w' : 'm';
@@ -257,9 +257,9 @@ export function buckets(a, b) {
   return out;
 }
 
-// ---------- wpisy z godziną, złe nawyki i liczniki przerwy (czas w milisekundach) ----------
+// ---------- timed entries, bad habits and long timers (time in milliseconds) ----------
 
-/** Wpisy nawyku od najnowszych: dodania z godziną, sesje timera i reszta sumy dnia, której godziny nie znamy (at = null). */
+/** Entries of a habit, newest first: timed additions, timer sessions and the rest of the day total whose time is unknown (at = null). */
 export function dayLog(h, sessions, a, b) {
   const rows = [
     ...h.events.map(e => ({ day: e.day, at: e.at, amount: e.amount })),
@@ -276,10 +276,10 @@ export function dayLog(h, sessions, a, b) {
 
 export const eventSum = (h, a, b) => h.events.reduce((s, e) => e.day >= a && e.day <= b ? s + e.amount : s, 0);
 
-/** Przerwy między zdarzeniami złego nawyku w tej samej postaci co pomiary licznika; ostatnia trwa. */
+/** Gaps between the events of a bad habit, in the same form as the runs of a long timer; the last one is still open. */
 export const gaps = h => h.events.map((e, i) => ({ started: e.at, ended: h.events[i + 1]?.at ?? null }));
 
-/** Rekord, średnia i miejsce trwającego pomiaru wśród zakończonych. */
+/** Record, average and position of the current run among the finished ones. */
 export function runInfo(runs, now) {
   const open = runs.find(r => r.ended == null) || null;
   const done = runs.filter(r => r.ended != null).map(r => ({ ...r, len: r.ended - r.started })).sort((a, b) => b.len - a.len);
@@ -289,14 +289,14 @@ export function runInfo(runs, now) {
     open, done, cur, record: done[0]?.len ?? 0,
     avg: done.length ? done.reduce((s, r) => s + r.len, 0) / done.length : null,
     rank: better.length + 1, count: done.length + (open ? 1 : 0),
-    recordAt: open && done.length ? open.started + done[0].len : null,          // kiedy padnie rekord
-    nextAt: open && better.length > 1 ? open.started + better.at(-1).len : null, // kiedy awans o jedno miejsce
+    recordAt: open && done.length ? open.started + done[0].len : null,          // when the record will be beaten
+    nextAt: open && better.length > 1 ? open.started + better.at(-1).len : null, // when it moves up one position
   };
 }
 
 /**
- * Lata od najnowszego. Pomiar liczy się raz, w roku startu (liczba, średnia, najdłuższy), a czas (total) dzieli się
- * między lata o północy w Sylwestra. carry: pomiar, który przeszedł z poprzedniego roku.
+ * Years, newest first. A run counts once, in the year it started (count, average, longest), while its time (total) is split
+ * between the years at midnight on New Year's Eve. carry: a run that continued from the previous year.
  */
 export function runsByYear(runs, now) {
   const years = [], yearOfMs = ms => new Date(ms).getFullYear();

@@ -1,4 +1,4 @@
--- {nazwa} jest zamieniane na nazwę z prefiksem (domyślnie hb_). Tabele zakłada install.php.
+-- {name} is replaced with the table name with its prefix (hb_ by default). install.php creates the tables.
 
 CREATE TABLE IF NOT EXISTS {settings} (
   k VARCHAR(40) NOT NULL PRIMARY KEY,
@@ -32,9 +32,9 @@ CREATE TABLE IF NOT EXISTS {habits} (
   more_better TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Cel i harmonogram obowiązujące od danego dnia. Zmiana celu nie psuje historii.
--- freq = yearly: target to suma na rok kalendarzowy, a wiersz z active = 0 od 1 stycznia zamyka cel.
--- per_week = ile razy w okresie: w tygodniu (weekly) albo w miesiącu (monthly).
+-- Goal and schedule in force from a given day. Changing the goal doesn't affect the history.
+-- freq = yearly: target is the total for a calendar year, and a row with active = 0 from January 1 ends the goal.
+-- per_week = how many times per period: a week (weekly) or a month (monthly).
 CREATE TABLE IF NOT EXISTS {plans} (
   habit_id INT UNSIGNED NOT NULL,
   valid_from DATE NOT NULL,
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS {entries} (
   FOREIGN KEY (habit_id) REFERENCES {habits} (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Zakończone sesje timera; seconds = 0 oznacza sesję usuniętą. started = milisekundy UNIX.
+-- Finished timer sessions; seconds = 0 means a deleted session. started = UNIX milliseconds.
 CREATE TABLE IF NOT EXISTS {sessions} (
   habit_id INT UNSIGNED NOT NULL,
   started BIGINT UNSIGNED NOT NULL,
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS {sessions} (
   FOREIGN KEY (habit_id) REFERENCES {habits} (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Działający timer (najwyżej jeden wiersz).
+-- The running timer (one row at most).
 CREATE TABLE IF NOT EXISTS {timer} (
   id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
   habit_id INT UNSIGNED NOT NULL,
@@ -79,8 +79,8 @@ CREATE TABLE IF NOT EXISTS {timer} (
   FOREIGN KEY (habit_id) REFERENCES {habits} (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Każde zdarzenie złego nawyku oraz każde dodanie w nawyku z ilością lub czasem (suma dnia jest w entries).
--- at = milisekundy UNIX, amount = 0 oznacza usunięte.
+-- Every event of a bad habit and every addition to a habit with an amount or time (the day total is in entries).
+-- at = UNIX milliseconds, amount = 0 means deleted.
 CREATE TABLE IF NOT EXISTS {events} (
   habit_id INT UNSIGNED NOT NULL,
   at BIGINT UNSIGNED NOT NULL,
@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS {events} (
   FOREIGN KEY (habit_id) REFERENCES {habits} (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Licznik przerwy: pomiary od startu do stopu. ended = NULL oznacza trwający pomiar.
+-- Long timer: runs from start to stop. ended = NULL means a run in progress.
 CREATE TABLE IF NOT EXISTS {runs} (
   habit_id INT UNSIGNED NOT NULL,
   started BIGINT UNSIGNED NOT NULL,
@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS {runs} (
   FOREIGN KEY (habit_id) REFERENCES {habits} (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Ile razy danego dnia otwarto aplikację, razem ze wszystkich urządzeń.
+-- How many times the app was opened on a given day, on all devices together.
 CREATE TABLE IF NOT EXISTS {visits} (
   day DATE NOT NULL PRIMARY KEY,
   count INT UNSIGNED NOT NULL,
@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS {visits} (
   KEY rev (rev)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Identyfikatory wykonanych operacji: ponowna wysyłka z telefonu niczego nie zdubluje.
+-- Ids of the operations already carried out, so that a repeated upload from a phone doubles nothing.
 CREATE TABLE IF NOT EXISTS {ops} (
   id CHAR(36) NOT NULL PRIMARY KEY,
   at INT UNSIGNED NOT NULL,

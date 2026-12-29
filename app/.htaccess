@@ -2,16 +2,16 @@ DirectoryIndex index.html
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  # bez listy plików w folderach (Options -Indexes na części hostingów wywołuje błąd 500)
+  # no file listings in folders (Options -Indexes causes error 500 on some hosts)
   RewriteRule ^(css|js|icons)/?$ - [F]
-  # PWA i Service Worker wymagają HTTPS
+  # PWA and the service worker need HTTPS
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
   RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 </IfModule>
 
-# config.php, jego kopie z edytora (config.php.bak, config.php~) i inne pliki, których strona nie potrzebuje
+# config.php, copies of it made by editors (config.php.bak, config.php~) and other files the site doesn't need
 <FilesMatch "(?i)(^\.|^config\.|~$|\.(bak|old|orig|save|swp|sql|zip|gz|tar|log|ini|inc|md)$)">
   <IfModule mod_authz_core.c>
     Require all denied

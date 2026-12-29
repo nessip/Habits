@@ -1,21 +1,21 @@
 <?php
 declare(strict_types=1);
 
-const TYPES = ['check', 'count', 'time', 'bad', 'run']; // bad = zły nawyk, run = licznik przerwy
-const DEFAULT_PREFS = ['day_start' => 0, 'sound' => true, 'wake' => true, 'notify' => false, 'lang' => 'pl'];
+const TYPES = ['check', 'count', 'time', 'bad', 'run']; // bad = bad habit, run = long timer
+const DEFAULT_PREFS = ['day_start' => 0, 'sound' => true, 'wake' => true, 'notify' => false, 'lang' => 'pl']; // the installer sets lang; databases from before the language choice were in Polish
 
 function prefs(): array
 {
     return array_merge(DEFAULT_PREFS, json_decode((string)setting('prefs'), true) ?: []);
 }
 
-// ---------- walidacja ----------
+// ---------- validation ----------
 
 function v_day($v): string
 {
     $d = is_string($v) ? DateTime::createFromFormat('!Y-m-d', $v) : false;
     if (!$d || $d->format('Y-m-d') !== $v || $v < '2000-01-01' || $v > '2100-01-01') {
-        throw new AppError('Nieprawidłowa data.');
+        throw new AppError('Invalid date.');
     }
     return $v;
 }
@@ -23,7 +23,7 @@ function v_day($v): string
 function v_num($v, float $min, float $max, string $what): float
 {
     if ((!is_int($v) && !is_float($v)) || $v < $min || $v > $max) {
-        throw new AppError('Nieprawidłowa wartość pola: {0}.', tr($what));
+        throw new AppError('Invalid value: {0}.', tr($what));
     }
     return (float)$v;
 }
@@ -31,7 +31,7 @@ function v_num($v, float $min, float $max, string $what): float
 function v_int($v, int $min, int $max, string $what): int
 {
     if (!is_int($v)) {
-        throw new AppError('Nieprawidłowa wartość pola: {0}.', tr($what));
+        throw new AppError('Invalid value: {0}.', tr($what));
     }
     return (int)v_num($v, $min, $max, $what);
 }
@@ -40,7 +40,7 @@ function v_text($v, int $min, int $max, string $what): string
 {
     $v = is_string($v) ? trim($v) : '';
     if (!mb_check_encoding($v, 'UTF-8') || mb_strlen($v) < $min || mb_strlen($v) > $max) {
-        throw new AppError('Nieprawidłowa wartość pola: {0}.', tr($what));
+        throw new AppError('Invalid value: {0}.', tr($what));
     }
     return $v;
 }
@@ -48,48 +48,48 @@ function v_text($v, int $min, int $max, string $what): string
 function v_enum($v, array $allowed, string $what): string
 {
     if (!in_array($v, $allowed, true)) {
-        throw new AppError('Nieprawidłowa wartość pola: {0}.', tr($what));
+        throw new AppError('Invalid value: {0}.', tr($what));
     }
     return $v;
 }
 
 function v_habit($id): array
 {
-    $h = q('SELECT * FROM {habits} WHERE id = ?', [v_int($id, 1, PHP_INT_MAX, 'nawyk')])->fetch();
+    $h = q('SELECT * FROM {habits} WHERE id = ?', [v_int($id, 1, PHP_INT_MAX, 'habit')])->fetch();
     if (!$h) {
-        throw new AppError('Ten nawyk już nie istnieje.');
+        throw new AppError('This habit no longer exists.');
     }
     return $h;
 }
 
 function v_plan(array $p, string $type): array
 {
-    if ($type === 'bad' || $type === 'run') { // bez celu i harmonogramu
+    if ($type === 'bad' || $type === 'run') { // no goal and no schedule
         return ['target' => 1.0, 'freq' => 'daily', 'days' => 127, 'per_week' => 7];
     }
-    $freq = v_enum($p['freq'] ?? null, ['daily', 'days', 'weekly', 'monthly', 'yearly'], 'częstotliwość');
+    $freq = v_enum($p['freq'] ?? null, ['daily', 'days', 'weekly', 'monthly', 'yearly'], 'frequency');
     if ($freq === 'yearly' && $type === 'check') {
-        throw new AppError('Cel roczny wymaga nawyku z ilością albo czasem.');
+        throw new AppError('A yearly goal needs a habit with an amount or time.');
     }
     return [
-        'target'   => $type === 'check' ? 1.0 : v_num($p['target'] ?? null, 0.01, 9999999, 'cel'),
+        'target'   => $type === 'check' ? 1.0 : v_num($p['target'] ?? null, 0.01, 9999999, 'goal'),
         'freq'     => $freq,
-        'days'     => $freq === 'days' ? v_int($p['days'] ?? null, 1, 127, 'dni tygodnia') : 127,
-        'per_week' => match ($freq) { // ile razy w okresie
-            'weekly'  => v_int($p['per_week'] ?? null, 1, 7, 'razy w tygodniu'),
-            'monthly' => v_int($p['per_week'] ?? null, 1, 31, 'razy w miesiącu'),
+        'days'     => $freq === 'days' ? v_int($p['days'] ?? null, 1, 127, 'days of the week') : 127,
+        'per_week' => match ($freq) { // how many times per period
+            'weekly'  => v_int($p['per_week'] ?? null, 1, 7, 'times a week'),
+            'monthly' => v_int($p['per_week'] ?? null, 1, 31, 'times a month'),
             default   => 7,
         },
     ];
 }
 
-/** Złe nawyki są domyślnie ukryte na ekranie głównym. */
+/** Bad habits are hidden on the home screen by default. */
 function v_hidden(array $h, string $type): int
 {
     return (int)(bool)($h['hidden'] ?? $type === 'bad');
 }
 
-/** Licznik: 1 = im więcej pomiarów, tym lepiej; 0 = im mniej, tym lepiej. */
+/** Long timer: 1 = the more runs the better; 0 = the fewer the better. */
 function v_more(array $h, string $type): int
 {
     return (int)($type === 'run' && !empty($h['more']));
@@ -99,20 +99,20 @@ function v_habit_fields(array $h, string $type): array
 {
     $color = $h['color'] ?? '';
     if (!is_string($color) || !preg_match('/^#[0-9a-f]{6}$/i', $color)) {
-        throw new AppError('Nieprawidłowy kolor.');
+        throw new AppError('Invalid color.');
     }
     $plain = $type === 'check' || $type === 'run';
     return [
-        'name'       => v_text($h['name'] ?? null, 1, 80, 'nazwa'),
-        'icon'       => v_text($h['icon'] ?? null, 1, 16, 'ikona'),
+        'name'       => v_text($h['name'] ?? null, 1, 80, 'name'),
+        'icon'       => v_text($h['icon'] ?? null, 1, 16, 'icon'),
         'color'      => strtolower($color),
-        'unit'       => $plain ? '' : ($type === 'time' ? 'min' : v_text($h['unit'] ?? '', 0, 16, 'jednostka')),
-        'step'       => $plain ? 1.0 : v_num($h['step'] ?? null, 0.01, 9999999, 'krok'),
+        'unit'       => $plain ? '' : ($type === 'time' ? 'min' : v_text($h['unit'] ?? '', 0, 16, 'unit')),
+        'step'       => $plain ? 1.0 : v_num($h['step'] ?? null, 0.01, 9999999, 'step'),
         'start_date' => v_day($h['start_date'] ?? null),
     ];
 }
 
-// ---------- operacje ----------
+// ---------- operations ----------
 
 function put_plan(int $habit, string $from, array $p, int $active = 1): void
 {
@@ -139,14 +139,14 @@ function add_session(int $habit, string $day, int $started, int $seconds, int $r
 {
     $st = q('INSERT IGNORE INTO {sessions} (habit_id, started, day, seconds, rev) VALUES (?,?,?,?,?)',
             [$habit, $started, $day, $seconds, $rev]);
-    if ($st->rowCount() === 1) { // ta sama sesja zatrzymana na dwóch urządzeniach liczy się raz
+    if ($st->rowCount() === 1) { // the same session stopped on two devices counts once
         add_value($habit, $day, round($seconds / 60, 3), $rev);
     }
 }
 
 /**
- * Dziennik godzin nawyków z ilością i czasem leży w {events}, a suma dnia w {entries}.
- * Gdy suma spadnie o $cut (minus, wpisana mniejsza liczba), tyle samo tracą najnowsze wpisy.
+ * The log of times for habits with an amount or time is in {events}, the day total in {entries}.
+ * When the total drops by $cut (minus, a smaller number typed in), the newest entries lose the same amount.
  */
 function trim_log(int $habit, string $day, float $cut, int $rev): void
 {
@@ -165,17 +165,17 @@ function day_value(int $habit, string $day): float
     return (float)q('SELECT value FROM {entries} WHERE habit_id = ? AND day = ?', [$habit, $day])->fetchColumn();
 }
 
-/** Wstawia lub zmienia pomiar; pomiary jednego nawyku nie mogą na siebie nachodzić. */
+/** Inserts or changes a run; the runs of one habit must not overlap. */
 function put_run(int $habit, int $start, ?int $end, int $rev, bool $exists = false): void
 {
     if ($end !== null && $end <= $start) {
-        throw new AppError('Koniec musi być później niż początek.');
+        throw new AppError('The end must be later than the start.');
     }
     $clash = q('SELECT 1 FROM {runs} WHERE habit_id = ? AND deleted = 0 AND (started <> ? OR ? = 0)
                 AND started < ? AND (ended IS NULL OR ended > ?) LIMIT 1',
                [$habit, $start, $exists ? 1 : 0, $end ?? PHP_INT_MAX, $start])->fetch();
     if ($clash) {
-        throw new AppError('Ten czas nachodzi na inny pomiar.');
+        throw new AppError('This time overlaps another run.');
     }
     q('INSERT INTO {runs} (habit_id, started, ended, deleted, rev) VALUES (?,?,?,0,?)
        ON DUPLICATE KEY UPDATE ended=VALUES(ended), deleted=0, rev=VALUES(rev)', [$habit, $start, $end, $rev]);
@@ -183,21 +183,21 @@ function put_run(int $habit, int $start, ?int $end, int $rev, bool $exists = fal
 
 function v_ms($v): int
 {
-    // zapas 5 minut na niedokładny zegar telefonu
-    return v_int($v, 946684800000, (time() + 300) * 1000, 'data i godzina');
+    // 5 minutes of tolerance for an inaccurate phone clock
+    return v_int($v, 946684800000, (time() + 300) * 1000, 'date and time');
 }
 
-/** Start timera i godzina wpisu. Doba zapasu, bo telefon z rozregulowanym zegarem nie może stracić zapisu. */
+/** Timer start and entry time. A day of tolerance, because a phone with a wrong clock must not lose the entry. */
 function v_loose_ms($v): int
 {
-    return v_int($v, 946684800000, (time() + 86400) * 1000, 'data i godzina');
+    return v_int($v, 946684800000, (time() + 86400) * 1000, 'date and time');
 }
 
 function v_typed($id, string $type): int
 {
     $h = v_habit($id);
     if ($h['type'] !== $type) {
-        throw new AppError('Ta operacja nie pasuje do tego nawyku.');
+        throw new AppError("This operation doesn't fit this habit.");
     }
     return (int)$h['id'];
 }
@@ -208,8 +208,8 @@ function apply_op(array $op, int $rev): void
         case 'entry.add':
             $h = v_habit($op['h'] ?? null);
             $day = v_day($op['day'] ?? null);
-            $timed = isset($op['at']) && ($h['type'] === 'count' || $h['type'] === 'time'); // starszy kod w telefonie nie wysyła godziny
-            $delta = v_num($op['delta'] ?? null, $timed ? 0.01 : -9999999, 9999999, 'wartość');
+            $timed = isset($op['at']) && ($h['type'] === 'count' || $h['type'] === 'time'); // older code on the phone doesn't send the time
+            $delta = v_num($op['delta'] ?? null, $timed ? 0.01 : -9999999, 9999999, 'value');
             $before = day_value((int)$h['id'], $day);
             add_value((int)$h['id'], $day, $delta, $rev);
             if ($timed) {
@@ -227,7 +227,7 @@ function apply_op(array $op, int $rev): void
             $before = day_value((int)$h['id'], $day);
             q('INSERT INTO {entries} (habit_id, day, value, skipped, rev) VALUES (?,?,?,?,?)
                ON DUPLICATE KEY UPDATE value=VALUES(value), skipped=VALUES(skipped), rev=VALUES(rev)',
-              [$h['id'], $day, v_num($op['value'] ?? null, 0, 9999999, 'wartość'),
+              [$h['id'], $day, v_num($op['value'] ?? null, 0, 9999999, 'value'),
                empty($op['skipped']) ? 0 : 1, $rev]);
             trim_log((int)$h['id'], $day, $before - $op['value'], $rev);
             break;
@@ -238,7 +238,7 @@ function apply_op(array $op, int $rev): void
             $started = v_loose_ms($op['started'] ?? null);
             $old = q('SELECT * FROM {timer} WHERE id = 1')->fetch();
             if ($old && ((int)$old['habit_id'] !== $id || (int)$old['started'] !== $started)) {
-                // timer włączony wcześniej na innym urządzeniu: zapisz go zamiast gubić
+                // a timer started earlier on another device: save it instead of losing it
                 $sec = min(86400, max(0, intdiv($started - (int)$old['started'], 1000)));
                 if ($sec > 0) {
                     add_session((int)$old['habit_id'], $old['day'], (int)$old['started'], $sec, $rev);
@@ -248,9 +248,9 @@ function apply_op(array $op, int $rev): void
             break;
 
         case 'timer.stop':
-            $started = v_int($op['started'] ?? null, 1, PHP_INT_MAX, 'czas');
-            $sec = v_int($op['seconds'] ?? null, 0, 86400, 'czas');
-            if ($sec > 0) { // 0 = odrzucenie bez zapisu, zawsze dozwolone
+            $started = v_int($op['started'] ?? null, 1, PHP_INT_MAX, 'time');
+            $sec = v_int($op['seconds'] ?? null, 0, 86400, 'time');
+            if ($sec > 0) { // 0 = discard without saving, always allowed
                 add_session(v_typed($op['h'] ?? null, 'time'), v_day($op['day'] ?? null), v_loose_ms($started), $sec, $rev);
             }
             q('DELETE FROM {timer} WHERE started = ?', [$started]);
@@ -259,7 +259,7 @@ function apply_op(array $op, int $rev): void
         case 'session.delete':
             $h = v_habit($op['h'] ?? null);
             $s = q('SELECT * FROM {sessions} WHERE habit_id = ? AND started = ?',
-                   [$h['id'], v_int($op['started'] ?? null, 1, PHP_INT_MAX, 'czas')])->fetch();
+                   [$h['id'], v_int($op['started'] ?? null, 1, PHP_INT_MAX, 'time')])->fetch();
             if ($s && $s['seconds'] > 0) {
                 q('UPDATE {sessions} SET seconds = 0, rev = ? WHERE habit_id = ? AND started = ?', [$rev, $h['id'], $s['started']]);
                 add_value((int)$h['id'], $s['day'], -round($s['seconds'] / 60, 3), $rev);
@@ -270,7 +270,7 @@ function apply_op(array $op, int $rev): void
             q('INSERT INTO {events} (habit_id, at, day, amount, rev) VALUES (?,?,?,?,?)
                ON DUPLICATE KEY UPDATE day=VALUES(day), amount=VALUES(amount), rev=VALUES(rev)',
               [v_typed($op['h'] ?? null, 'bad'), v_ms($op['at'] ?? null), v_day($op['day'] ?? null),
-               v_num($op['amount'] ?? null, 0.01, 9999999, 'ilość'), $rev]);
+               v_num($op['amount'] ?? null, 0.01, 9999999, 'amount'), $rev]);
             break;
 
         case 'event.delete':
@@ -279,7 +279,7 @@ function apply_op(array $op, int $rev): void
             $e = q('SELECT day, amount FROM {events} WHERE habit_id = ? AND at = ? AND amount > 0', [$h['id'], $at])->fetch();
             if ($e) {
                 q('UPDATE {events} SET amount = 0, rev = ? WHERE habit_id = ? AND at = ?', [$rev, $h['id'], $at]);
-                if ($h['type'] !== 'bad') { // suma dnia maleje razem z wpisem
+                if ($h['type'] !== 'bad') { // the day total drops together with the entry
                     add_value((int)$h['id'], $e['day'], -(float)$e['amount'], $rev);
                 }
             }
@@ -293,14 +293,14 @@ function apply_op(array $op, int $rev): void
             $id = v_typed($op['h'] ?? null, 'run');
             $run = q('SELECT * FROM {runs} WHERE habit_id = ? AND started = ? AND deleted = 0', [$id, v_ms($op['started'] ?? null)])->fetch();
             if (!$run) {
-                throw new AppError('Tego pomiaru już nie ma.');
+                throw new AppError('This run no longer exists.');
             }
-            if ($run['ended'] === null) { // zatrzymany wcześniej na innym urządzeniu: zostaje pierwszy stop
+            if ($run['ended'] === null) { // stopped earlier on another device: the first stop stays
                 put_run($id, (int)$run['started'], v_ms($op['ended'] ?? null), $rev, true);
             }
             break;
 
-        case 'run.save': // zmiana godzin (old = dotychczasowy start) albo dopisanie dawnego pomiaru
+        case 'run.save': // changing the times (old = the current start) or adding a past run
             $id = v_typed($op['h'] ?? null, 'run');
             if (isset($op['old'])) {
                 q('UPDATE {runs} SET deleted = 1, rev = ? WHERE habit_id = ? AND started = ?', [$rev, $id, v_ms($op['old'])]);
@@ -317,7 +317,7 @@ function apply_op(array $op, int $rev): void
             save_habit($op);
             break;
 
-        case 'habit.hide': // tylko ekran główny; statystyki się nie zmieniają
+        case 'habit.hide': // only the home screen; the statistics stay the same
             $h = v_habit($op['h'] ?? null);
             q('UPDATE {habits} SET hidden = ? WHERE id = ?', [empty($op['hidden']) ? 0 : 1, $h['id']]);
             break;
@@ -351,7 +351,7 @@ function apply_op(array $op, int $rev): void
 
         case 'habit.order':
             foreach (array_values((array)($op['ids'] ?? [])) as $i => $id) {
-                q('UPDATE {habits} SET position = ? WHERE id = ?', [$i, v_int($id, 1, PHP_INT_MAX, 'nawyk')]);
+                q('UPDATE {habits} SET position = ? WHERE id = ?', [$i, v_int($id, 1, PHP_INT_MAX, 'habit')]);
             }
             break;
 
@@ -362,16 +362,16 @@ function apply_op(array $op, int $rev): void
         case 'prefs':
             $p = (array)($op['prefs'] ?? []);
             set_setting('prefs', json_encode([
-                'day_start' => v_int($p['day_start'] ?? null, 0, 6, 'początek dnia'),
+                'day_start' => v_int($p['day_start'] ?? null, 0, 6, 'start of the day'),
                 'sound'     => !empty($p['sound']),
                 'wake'      => !empty($p['wake']),
                 'notify'    => !empty($p['notify']),
-                'lang'      => v_enum($p['lang'] ?? prefs()['lang'], ['pl', 'en'], 'język'), // starszy kod w telefonie nie wysyła języka
+                'lang'      => v_enum($p['lang'] ?? prefs()['lang'], ['pl', 'en'], 'language'), // older code on the phone doesn't send the language
             ]));
             break;
 
         default:
-            throw new AppError('Nieznana operacja.');
+            throw new AppError('Unknown operation.');
     }
 }
 
@@ -380,10 +380,10 @@ function save_habit(array $op): void
     $in = (array)($op['habit'] ?? []);
     $today = v_day($op['day'] ?? null);
     $old = isset($in['id']) ? v_habit($in['id']) : null;
-    $type = $old ? $old['type'] : v_enum($in['type'] ?? null, TYPES, 'typ');
+    $type = $old ? $old['type'] : v_enum($in['type'] ?? null, TYPES, 'type');
     $f = v_habit_fields($in, $type);
     $plan = v_plan((array)($in['plan'] ?? []), $type);
-    $year = $plan['freq'] === 'yearly' ? v_int($op['year'] ?? null, 2000, 2099, 'rok') : 0;
+    $year = $plan['freq'] === 'yearly' ? v_int($op['year'] ?? null, 2000, 2099, 'year') : 0;
 
     if (!$old) {
         $pos = (int)q('SELECT COALESCE(MAX(position), -1) + 1 FROM {habits}')->fetchColumn();
@@ -399,17 +399,17 @@ function save_habit(array $op): void
         return;
     }
     if ($old['archived']) {
-        throw new AppError('Najpierw przywróć nawyk z archiwum.');
+        throw new AppError('Restore the habit from the archive first.');
     }
     $id = (int)$old['id'];
     q('UPDATE {habits} SET name=?, icon=?, color=?, unit=?, step=?, start_date=?, hidden=?, more_better=? WHERE id=?',
       [...array_values($f), isset($in['hidden']) ? v_hidden($in, $type) : $old['hidden'], isset($in['more']) ? v_more($in, $type) : $old['more_better'], $id]);
     $current = plan_on($id, $today);
     if (($plan['freq'] === 'yearly') !== ($current['freq'] === 'yearly')) {
-        throw new AppError('Celu rocznego nie można zamienić na zwykły nawyk ani odwrotnie. Dodaj nowy nawyk.');
+        throw new AppError("A yearly goal can't be turned into a regular habit or the other way round. Add a new habit.");
     }
     if ($year) {
-        if ($old['start_date'] > $today) { // jeszcze nie ruszył: ustaw wszystko od nowa
+        if ($old['start_date'] > $today) { // it hasn't started yet: set everything anew
             q('DELETE FROM {plans} WHERE habit_id = ?', [$id]);
             start_year_goal($id, $f['start_date'], $year, $plan);
             return;
@@ -435,14 +435,14 @@ function start_year_goal(int $id, string $start, int $year, array $plan): void
 {
     $start = max($start, "$year-01-01");
     if ($start > "$year-12-31") {
-        throw new AppError('Data startu musi być w roku, którego dotyczy cel.');
+        throw new AppError('The start date must be in the year of the goal.');
     }
     q('UPDATE {habits} SET start_date = ? WHERE id = ?', [$start, $id]);
     put_plan($id, $start, $plan);
     close_year($id, $year, $plan);
 }
 
-/** Kończy cel z ostatnim dniem roku, chyba że następny rok ma już własny cel. */
+/** Ends the goal on the last day of its year, unless the next year already has its own goal. */
 function close_year(int $id, int $year, array $plan): void
 {
     $next = ($year + 1) . '-01-01';
@@ -451,16 +451,16 @@ function close_year(int $id, int $year, array $plan): void
     }
 }
 
-// ---------- synchronizacja ----------
+// ---------- synchronization ----------
 
 function sync(array $ops, int $since): array
 {
     if (count($ops) > 1000) {
-        throw new AppError('Za dużo zmian naraz.');
+        throw new AppError('Too many changes at once.');
     }
     $db = db();
     $db->beginTransaction();
-    // blokada wiersza "rev" ustawia równoległe urządzenia w kolejce
+    // the lock on the "rev" row makes simultaneous devices wait in line
     $rev = (int)q("SELECT v FROM {settings} WHERE k = 'rev' FOR UPDATE")->fetchColumn();
     $rejected = [];
     if ($ops) {
@@ -468,10 +468,10 @@ function sync(array $ops, int $since): array
         foreach ($ops as $op) {
             $id = is_array($op) && is_string($op['id'] ?? null) ? $op['id'] : '';
             if (!preg_match('/^[0-9a-z-]{8,36}$/', $id)) {
-                throw new AppError('Nieprawidłowe dane.');
+                throw new AppError('Invalid data.');
             }
             if (q('INSERT IGNORE INTO {ops} (id, at) VALUES (?, ?)', [$id, time()])->rowCount() === 0) {
-                continue; // już wykonana
+                continue; // already done
             }
             $db->exec('SAVEPOINT op');
             try {
@@ -482,7 +482,7 @@ function sync(array $ops, int $since): array
             }
         }
         set_setting('rev', (string)$rev);
-        // identyfikatory zostają na zawsze: zmiana wysłana ponownie nawet po roku offline nie policzy się drugi raz
+        // the ids stay forever: a change sent again even after a year offline won't count twice
     }
     $full = $since <= 0 || $since > $rev || $since < (int)setting('reset_rev');
     $out = snapshot($full ? 0 : $since) + ['full' => $full, 'rev' => $rev, 'rejected' => (object)$rejected];
@@ -540,7 +540,7 @@ function snapshot(int $since): array
     ];
 }
 
-// ---------- kopia zapasowa ----------
+// ---------- backup ----------
 
 function export_json(): array
 {
@@ -550,7 +550,7 @@ function export_json(): array
 function import_json(array $data): void
 {
     if (($data['app'] ?? '') !== 'habits' || !in_array($data['version'] ?? 0, [1, 2], true) || !is_array($data['habits'] ?? null)) {
-        throw new AppError('To nie jest plik kopii zapasowej tej aplikacji.');
+        throw new AppError('This is not a backup file of this app.');
     }
     $db = db();
     $db->beginTransaction();
@@ -559,10 +559,10 @@ function import_json(array $data): void
         q('DELETE FROM {habits}');
         $map = [];
         foreach ($data['habits'] as $i => $h) {
-            $type = v_enum($h['type'] ?? null, TYPES, 'typ');
+            $type = v_enum($h['type'] ?? null, TYPES, 'type');
             $f = v_habit_fields($h, $type);
             if (empty($h['plans']) || !is_array($h['plans'])) {
-                throw new AppError('Kopia jest uszkodzona: nawyk bez planu.');
+                throw new AppError('The backup is damaged: a habit has no plan.');
             }
             q('INSERT INTO {habits} (name, icon, color, unit, step, start_date, type, position, archived, hidden, more_better) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
               [...array_values($f), $type, $i, empty($h['archived']) ? 0 : 1, v_hidden($h, $type), v_more($h, $type)]);
@@ -575,19 +575,19 @@ function import_json(array $data): void
         foreach ((array)($data['entries'] ?? []) as $e) {
             if (isset($map[$e[0] ?? 0])) {
                 q('INSERT INTO {entries} (habit_id, day, value, skipped, rev) VALUES (?,?,?,?,?)',
-                  [$map[$e[0]], v_day($e[1] ?? null), v_num($e[2] ?? null, 0, 9999999, 'wartość'), empty($e[3]) ? 0 : 1, $rev]);
+                  [$map[$e[0]], v_day($e[1] ?? null), v_num($e[2] ?? null, 0, 9999999, 'value'), empty($e[3]) ? 0 : 1, $rev]);
             }
         }
         foreach ((array)($data['sessions'] ?? []) as $s) {
             if (isset($map[$s[0] ?? 0])) {
                 q('INSERT INTO {sessions} (habit_id, started, day, seconds, rev) VALUES (?,?,?,?,?)',
-                  [$map[$s[0]], v_int($s[1] ?? null, 1, PHP_INT_MAX, 'czas'), v_day($s[2] ?? null), v_int($s[3] ?? null, 0, 86400, 'czas'), $rev]);
+                  [$map[$s[0]], v_int($s[1] ?? null, 1, PHP_INT_MAX, 'time'), v_day($s[2] ?? null), v_int($s[3] ?? null, 0, 86400, 'time'), $rev]);
             }
         }
         foreach ((array)($data['events'] ?? []) as $e) {
             if (isset($map[$e[0] ?? 0])) {
                 q('INSERT INTO {events} (habit_id, at, day, amount, rev) VALUES (?,?,?,?,?)',
-                  [$map[$e[0]], v_loose_ms($e[1] ?? null), v_day($e[2] ?? null), v_num($e[3] ?? null, 0, 9999999, 'ilość'), $rev]);
+                  [$map[$e[0]], v_loose_ms($e[1] ?? null), v_day($e[2] ?? null), v_num($e[3] ?? null, 0, 9999999, 'amount'), $rev]);
             }
         }
         foreach ((array)($data['runs'] ?? []) as $r) {
@@ -595,13 +595,13 @@ function import_json(array $data): void
                 put_run($map[$r[0]], v_ms($r[1] ?? null), isset($r[2]) ? v_ms($r[2]) : null, $rev);
             }
         }
-        if (is_array($data['visits'] ?? null)) { // starsza kopia nie zna licznika zajrzeń, więc zostaje obecny
+        if (is_array($data['visits'] ?? null)) { // an older backup doesn't know the visit counter, so the current one stays
             q('DELETE FROM {visits}');
             foreach ($data['visits'] as $v) {
-                q('INSERT INTO {visits} (day, count, rev) VALUES (?,?,?)', [v_day($v[0] ?? null), v_int($v[1] ?? null, 0, 999999, 'zajrzenia'), $rev]);
+                q('INSERT INTO {visits} (day, count, rev) VALUES (?,?,?)', [v_day($v[0] ?? null), v_int($v[1] ?? null, 0, 999999, 'visits'), $rev]);
             }
         }
-        // Trwający timer wraca tylko ze świeżej kopii. Ze starej liczyłby czas od dnia jej zrobienia.
+        // A running timer comes back only from a fresh backup. From an old one it would count from the day the backup was made.
         $t = $data['timer'] ?? null;
         if (is_array($t) && is_int($t['started'] ?? null) && $t['started'] > (time() - 86400) * 1000 && isset($map[$t['h'] ?? 0])) {
             apply_op(['t' => 'timer.start', 'h' => $map[$t['h']], 'day' => $t['day'] ?? null, 'started' => $t['started']], $rev);
@@ -614,20 +614,20 @@ function import_json(array $data): void
         $db->commit();
     } catch (Throwable $e) {
         $db->rollBack();
-        throw $e instanceof PDOException ? new AppError('Kopia jest uszkodzona, nic nie zmieniono.') : $e;
+        throw $e instanceof PDOException ? new AppError('The backup is damaged, nothing was changed.') : $e;
     }
 }
 
-/** Zwraca funkcję piszącą wiersze CSV w formacie, który rozumie polski Excel. */
+/** Returns a function that writes CSV rows in the format Excel expects in the current language. */
 function csv_writer(): callable
 {
     $out = fopen('php://output', 'w');
-    fwrite($out, "\xEF\xBB\xBF"); // polskie znaki w Excelu
-    // angielski Excel oczekuje przecinka między polami i kropki w liczbach, polski średnika i przecinka
+    fwrite($out, "\xEF\xBB\xBF"); // lets Excel recognize accented letters
+    // English Excel expects commas between fields and dots in numbers, Polish Excel semicolons and commas
     return static fn(array $r) => fputcsv($out, $r, lang() === 'en' ? ',' : ';', '"', '');
 }
 
-/** Apostrof: arkusz nie potraktuje tekstu jako formuły. */
+/** Apostrophe: a spreadsheet won't treat the text as a formula. */
 function csv_text(string $s): string
 {
     return preg_match('/^[=+\-@\t\r]/', $s) ? "'" . $s : $s;
@@ -639,13 +639,13 @@ function csv_num($n): string
     return lang() === 'en' ? $n : str_replace('.', ',', $n);
 }
 
-/** Złe nawyki, wpisy nawyków z ilością i pomiary z liczników, z godzinami w strefie czasowej przeglądarki. */
+/** Bad habits, entries of habits with an amount and runs of long timers, with times in the time zone of the browser. */
 function export_events_csv(string $tz): void
 {
-    $zone = new DateTimeZone(in_array($tz, timezone_identifiers_list(), true) ? $tz : 'Europe/Warsaw');
+    $zone = new DateTimeZone(in_array($tz, timezone_identifiers_list(), true) ? $tz : 'UTC');
     $time = static fn($ms) => $ms === null ? '' : (new DateTime('@' . intdiv((int)$ms, 1000)))->setTimezone($zone)->format('Y/m/d H:i');
     $row = csv_writer();
-    $row(array_map('tr', ['nawyk', 'początek', 'koniec', 'godziny', 'ilość', 'jednostka']));
+    $row(array_map('tr', ['habit', 'start', 'end', 'hours', 'amount', 'unit']));
     foreach (q('SELECT e.*, h.name, h.unit FROM {events} e JOIN {habits} h ON h.id = e.habit_id WHERE e.amount > 0 ORDER BY h.position, e.at') as $e) {
         $row([csv_text($e['name']), $time($e['at']), '', '', csv_num($e['amount']), csv_text($e['unit'])]);
     }
@@ -657,7 +657,7 @@ function export_events_csv(string $tz): void
 function export_csv(): void
 {
     $row = csv_writer();
-    $row(array_map('tr', ['data', 'nawyk', 'wartość', 'jednostka', 'cel', 'zaliczone', 'pominięte']));
+    $row(array_map('tr', ['date', 'habit', 'value', 'unit', 'goal', 'done', 'skipped']));
     $plans = [];
     foreach (q('SELECT * FROM {plans} ORDER BY valid_from') as $p) {
         $plans[$p['habit_id']][] = $p;
@@ -670,7 +670,7 @@ function export_csv(): void
             }
         }
         $yearly = $plan['freq'] === 'yearly';
-        $row([str_replace('-', '/', $e['day']), csv_text($e['name']), csv_num($e['value']), csv_text($e['unit']), csv_num($plan['target']) . ($yearly ? tr(' (rok)') : ''),
-              $yearly ? '' : ($e['value'] + 0.01 >= $plan['target'] ? tr('tak') : tr('nie')), $e['skipped'] ? tr('tak') : tr('nie')]);
+        $row([str_replace('-', '/', $e['day']), csv_text($e['name']), csv_num($e['value']), csv_text($e['unit']), csv_num($plan['target']) . ($yearly ? tr(' (year)') : ''),
+              $yearly ? '' : ($e['value'] + 0.01 >= $plan['target'] ? tr('yes') : tr('no')), $e['skipped'] ? tr('yes') : tr('no')]);
     }
 }

@@ -1,14 +1,14 @@
 <?php
 declare(strict_types=1);
 
-// Widget na iPhonie (skrypt js/widget.js w aplikacji Scriptable). Ma własny klucz, który tylko pokazuje dzisiejszy stan i dodaje wpisy.
+// iPhone widget (the script js/widget.js in the Scriptable app). It has its own key, which can only show today's state and add entries.
 
-/** Stan widgetu; z numerem nawyku w polu "h" najpierw dodaje wpis. */
+/** State of the widget; with a habit number in the "h" field it adds an entry first. */
 function widget(array $in): array
 {
-    // dzień według zegara telefonu, z uwzględnieniem ustawionego początku dnia
+    // the day according to the phone's clock, taking the configured start of the day into account
     $prefs = prefs();
-    $local = time() + v_int($in['tz'] ?? null, -840, 840, 'strefa czasowa') * 60;
+    $local = time() + v_int($in['tz'] ?? null, -840, 840, 'time zone') * 60;
     $day = gmdate('Y-m-d', $local - ((int)gmdate('G', $local) < $prefs['day_start'] ? 86400 : 0));
     $message = isset($in['h']) ? widget_add(v_habit($in['h']), $day, $in['id'] ?? null) : null;
 
@@ -26,7 +26,7 @@ function widget_add(array $h, string $day, $opId): string
 {
     $id = (int)$h['id'];
     if ($h['archived'] || $h['type'] === 'run' || ($h['type'] !== 'bad' && !widget_plan($h, $day))) {
-        throw new AppError('Tego nawyku nie można teraz dodać z widgetu.');
+        throw new AppError("This habit can't be added from the widget now.");
     }
     $at = (int)(microtime(true) * 1000);
     $step = (float)$h['step'];
@@ -35,16 +35,16 @@ function widget_add(array $h, string $day, $opId): string
         'bad'   => ['t' => 'event.add', 'at' => $at, 'amount' => $step],
         default => ['t' => 'entry.add', 'at' => $at, 'delta' => $step],
     };
-    // ten sam identyfikator przy powtórzonym żądaniu nie doda wpisu drugi raz
+    // the same id in a repeated request won't add the entry twice
     $opId = is_string($opId) ? strtolower($opId) : bin2hex(random_bytes(16));
     $r = sync([$op + ['id' => $opId, 'h' => $id, 'day' => $day]], (int)setting('rev'));
     foreach ((array)$r['rejected'] as $error) {
         throw new AppError($error);
     }
-    return $h['type'] === 'check' ? tr('{0}: zrobione', $h['name']) : $h['name'] . ': +' . csv_num($step);
+    return $h['type'] === 'check' ? tr('{0}: done', $h['name']) : $h['name'] . ': +' . csv_num($step);
 }
 
-/** Plan obowiązujący danego dnia albo null, gdy nawyk wtedy nie działa. */
+/** The plan in force on a given day, or null if the habit isn't active then. */
 function widget_plan(array $h, string $day): ?array
 {
     $p = $day >= $h['start_date'] ? plan_on((int)$h['id'], $day) : null;
@@ -84,7 +84,7 @@ function widget_tile(array $h, string $day): ?array
     return $tile;
 }
 
-/** Jak isDone() w js/logic.js. */
+/** Same as isDone() in js/logic.js. */
 function widget_done(array $h, string $day): bool
 {
     $plan = widget_plan($h, $day);
@@ -92,7 +92,7 @@ function widget_done(array $h, string $day): bool
     return $plan && $e && !$e['skipped'] && $e['value'] + 0.01 >= $plan['target'];
 }
 
-/** Suma i wymóg bieżącego miesiąca dla celu rocznego, jak goalInfo() w js/logic.js. */
+/** Total and requirement of the current month for a yearly goal, same as goalInfo() in js/logic.js. */
 function widget_goal(array $h, string $day, float $target): array
 {
     $sum = static fn($a, $b) => (float)q('SELECT COALESCE(SUM(value), 0) FROM {entries} WHERE habit_id = ? AND day >= ? AND day < ?', [$h['id'], $a, $b])->fetchColumn();

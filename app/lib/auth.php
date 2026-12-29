@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 const COOKIE = 'habits_auth';
 const DEVICE_COOKIE = 'habits_device';
-const TOKEN_TTL = 365 * 86400;  // najdłuższy czas od zalogowania
-const TOKEN_IDLE = 90 * 86400;  // najdłuższa przerwa w używaniu
+const TOKEN_TTL = 365 * 86400;  // the longest time since logging in
+const TOKEN_IDLE = 90 * 86400;  // the longest break in use
 const MIN_PASSWORD = 10;
 
-/** Ciasteczka idą tylko przez HTTPS; wyjątkiem jest test na własnym komputerze. */
+/** Cookies are sent only over HTTPS, except when testing on your own computer. */
 function is_local(): bool
 {
     return (bool)preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/iD', (string)($_SERVER['HTTP_HOST'] ?? ''));
@@ -30,10 +30,10 @@ function token_hash(): string
     return is_string($token) && $token !== '' ? hash('sha256', $token) : '';
 }
 
-/** Do kiedy najdłużej działa logowanie. Data jest częścią tokenu, a baza zna tylko jego skrót, więc nie da się jej zmienić. */
+/** Until when a login works at most. The date is part of the token and the database knows only its hash, so it can't be changed. */
 function token_end(): int
 {
-    // token sprzed tej zmiany nie ma daty: 0 znaczy, że działa, ale już się nie przedłuża
+    // a token from before this change has no date: 0 means that it works but is no longer extended
     return preg_match('/^[0-9a-f]{64}-(\d{1,12})$/D', (string)$_COOKIE[COOKIE], $m) ? (int)$m[1] + TOKEN_TTL : 0;
 }
 
@@ -67,7 +67,7 @@ function start_login(): void
     send_cookie(device_mark(), time() + TOKEN_TTL, DEVICE_COOKIE);
 }
 
-/** Klucz limitu prób: adres IPv4 albo cała sieć /64, bo jeden abonent IPv6 ma w niej miliardy adresów. */
+/** Key of the attempt limit: an IPv4 address or a whole /64 network, because one IPv6 subscriber has billions of addresses in it. */
 function client_key(): string
 {
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
@@ -75,13 +75,13 @@ function client_key(): string
     return $bin !== false && strlen($bin) === 16 ? bin2hex(substr($bin, 0, 8)) . '/64' : $ip;
 }
 
-/** Znak urządzenia, które już się kiedyś zalogowało. Sam nie daje dostępu, a zmiana hasła go unieważnia. */
+/** Mark of a device that has logged in before. It gives no access by itself, and changing the password cancels it. */
 function device_mark(): string
 {
     return hash_hmac('sha256', 'device', (string)setting('pass_hash'));
 }
 
-/** Zapisuje próbę przed sprawdzeniem hasła, więc wiele żądań naraz nie ominie limitu. */
+/** Records the attempt before checking the password, so many requests at once can't get around the limit. */
 function count_attempt(string $who, bool $stranger): void
 {
     q('DELETE FROM {login_attempts} WHERE at < ?', [time() - 900]);
@@ -91,7 +91,7 @@ function count_attempt(string $who, bool $stranger): void
     $all = $stranger ? (int)q('SELECT COUNT(*) FROM {login_attempts}')->fetchColumn() : 0;
     if ($mine > 8 || $all > 300) {
         q('DELETE FROM {login_attempts} WHERE id = ?', [$id]);
-        throw new AppError('Za dużo prób. Spróbuj ponownie za 15 minut.');
+        throw new AppError('Too many attempts. Try again in 15 minutes.');
     }
 }
 
@@ -102,25 +102,25 @@ function forget_attempts(string $who): void
 
 function login(string $password): void
 {
-    // znane urządzenie ma osobny limit, więc cudze próby nie zablokują właściciela
+    // a known device has its own limit, so attempts by strangers won't lock the owner out
     $mark = $_COOKIE[DEVICE_COOKIE] ?? '';
     $known = is_string($mark) && hash_equals(device_mark(), $mark);
     $who = $known ? 'device' : client_key();
     count_attempt($who, !$known);
 
     if (!password_verify($password, (string)setting('pass_hash'))) {
-        // Awaryjny reset: 'reset_password' => 'nowe hasło' w config.php. Każde takie hasło działa tylko raz.
+        // Emergency reset: 'reset_password' => 'new password' in config.php. Each such password works only once.
         $reset = (string)(config()['reset_password'] ?? '');
         if ($reset === '' || !hash_equals($reset, $password)) {
-            throw new AppError('Nieprawidłowe hasło.');
+            throw new AppError('Wrong password.');
         }
         if (password_verify($reset, (string)setting('reset_used'))) {
-            throw new AppError('To hasło awaryjne było już użyte. Wpisz w config.php inne.');
+            throw new AppError('This emergency password has already been used. Put a different one in config.php.');
         }
         set_setting('reset_used', password_hash($reset, PASSWORD_DEFAULT));
         set_setting('pass_hash', password_hash($password, PASSWORD_DEFAULT));
         widget_key_off();
-        q('DELETE FROM {tokens}'); // nowe hasło wylogowuje wszystkie urządzenia
+        q('DELETE FROM {tokens}'); // a new password logs out all devices
     }
     forget_attempts($who);
     start_login();
@@ -130,7 +130,7 @@ function change_password(string $old, string $new): void
 {
     count_attempt('change', false);
     if (!password_verify($old, (string)setting('pass_hash'))) {
-        throw new AppError('Obecne hasło jest nieprawidłowe.');
+        throw new AppError('The current password is wrong.');
     }
     forget_attempts('change');
     check_password($new);
@@ -142,10 +142,10 @@ function change_password(string $old, string $new): void
 function check_password(string $password): void
 {
     if (mb_strlen($password) < MIN_PASSWORD) {
-        throw new AppError('Hasło musi mieć co najmniej {0} znaków.', MIN_PASSWORD);
+        throw new AppError('The password must have at least {0} characters.', MIN_PASSWORD);
     }
-    if (strlen($password) > 72 || str_contains($password, "\0")) { // dalszych znaków bcrypt nie sprawdza
-        throw new AppError('Hasło jest za długie (najwyżej 72 znaki, polskie litery liczą się podwójnie).');
+    if (strlen($password) > 72 || str_contains($password, "\0")) { // bcrypt ignores any further characters
+        throw new AppError('The password is too long (72 characters at most, accented letters count double).');
     }
 }
 
@@ -161,7 +161,7 @@ function logout_others(): void
     widget_key_off();
 }
 
-/** Klucz widgetu: 256 losowych bitów, w bazie tylko skrót. Nowy unieważnia poprzedni. */
+/** Widget key: 256 random bits, only the hash is stored. A new key cancels the previous one. */
 function widget_key_new(): string
 {
     $key = bin2hex(random_bytes(32));

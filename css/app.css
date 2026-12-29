@@ -229,6 +229,8 @@ main > h1 + .card, main > h1 + .cols { margin-top: 22px; }
 .list { list-style: none; margin: 0; padding: 8px 20px; }
 .list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .list li:last-child { border: 0; }
+.list li a.grow { text-decoration: none; }
+.list li a.grow:hover b { text-decoration: underline; }
 .list li b, .list li small { display: block; overflow-wrap: anywhere; }
 .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .cols .wide { grid-column: 1 / -1; }

@@ -334,7 +334,7 @@ function habitsView() {
   const list = active(), arch = state.habits.filter(h => h.archived), t = today();
   if (!state.habits.length) return templatesView();
   const row = (h, i) => `<li data-key="h${h.id}" style="--hc:${h.color}"><span class="emoji">${esc(h.icon)}</span>
-    <div class="grow"><b>${esc(h.name)}</b><small>${esc(planText(h))}${h.start > t ? ` ${tr`· starts ${date(h.start)}`}` : !h.archived && !L.planOn(h, t) ? tr(' · ended') : ''}</small></div>
+    <a class="grow" href="#statistics/${h.id}"><b>${esc(h.name)}</b><small>${esc(planText(h))}${h.start > t ? ` ${tr`· starts ${date(h.start)}`}` : !h.archived && !L.planOn(h, t) ? tr(' · ended') : ''}</small></a>
     ${h.archived ? `<button class="btn" data-act="restore" data-h="${h.id}">${tr('Restore')}</button><button class="btn danger" data-act="delete" data-h="${h.id}">${tr('Delete')}</button>` : `
     <label class="switch onmain"><small>${tr('On main screen')}</small><input type="checkbox" role="switch" data-act-change="hide" data-h="${h.id}" aria-label="${tr`${esc(h.name)}: show on the main screen`}" ${h.hidden ? '' : 'checked'}></label>
     <button class="round" data-act="move" data-h="${h.id}" data-d="-1" aria-label="${tr`${esc(h.name)}: move up`}" ${i ? '' : 'disabled'}>${icon('up')}</button>

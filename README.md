@@ -92,6 +92,10 @@ The code is written in English. The Polish texts are in `js/pl.js` and `lib/pl.p
 | `js/i18n.js`, `pl.js`, `lib/lang.php`, `pl.php` | Language selection and Polish texts |
 | `sw.php` | Service worker |
 
+## Credits
+
+Idea, direction and everyday testing: [nessip](https://github.com/nessip). Most of the code was written by [Claude](https://claude.com/product/claude-code), Anthropic's AI assistant. In other words, this is a vibe coding project.
+
 ## License
 
 [MIT](LICENSE)

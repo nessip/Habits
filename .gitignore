@@ -1,4 +1,4 @@
-# Domyślnie nic nie trafia do repozytorium; wyjątki są wymienione niżej.
+# Everything is ignored by default; the exceptions are listed below.
 /*
 !/.gitignore
 !/README.md
@@ -6,7 +6,7 @@
 !/docs/
 !/app/
 
-# Hasła i dane, nawet gdy leżą w app/ lub docs/
+# Passwords and data, even inside app/ or docs/
 config.*
 kod-instalacji.php
 *.sql

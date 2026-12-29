@@ -1,119 +1,91 @@
 # Habits
 
-**Nawyki, timery i statystyki na Twoim własnym serwerze.** Jedno kliknięcie na telefonie zapisuje szklankę wody, timer odlicza czytanie, a wykresy pokazują, czy to do czegoś prowadzi. Dane leżą w Twojej bazie, bez konta w cudzej chmurze.
+**Habits, timers and statistics on your own server.** One tap on your phone logs a glass of water, a timer tracks your reading, and the charts show whether it adds up to anything. Your data stays in your own database, not in someone else's cloud.
 
-![Ekran główny: kafelki nawyków, wynik dnia, ranking i kalendarz](docs/komputer.png)
+![Main screen with habit tiles, daily score, ranking and calendar](docs/komputer.png)
 
-## Co potrafi
+> The interface is currently in Polish. Where this guide mentions a button or a screen, the Polish label is given in quotes.
 
-- **Różne nawyki.** Zrobione lub nie, ilość (szklanki, kilometry, pompki) albo czas z timerem, który liczy także po zamknięciu aplikacji.
-- **Cele na dzień, tydzień, miesiąc i rok.** Przy celu rocznym, np. 1000 km na rowerze, od razu widać wymóg na ten miesiąc i to, czy jesteś przed planem, czy za nim.
-- **Złe nawyki i liczniki przerwy.** Kiedy ostatnio, jak często i ile brakuje do rekordu.
-- **Statystyki, które rosną razem z historią.** Serie, rekordy, kalendarz, trendy, porównanie lat i powiązania między nawykami.
-- **Telefon i komputer.** Instaluje się jako ikona (PWA), działa bez internetu i sama wysyła zmiany, gdy wróci połączenie. Na iPhonie jest też widget przez darmową aplikację Scriptable.
-- **Prywatność.** Jedno konto na hasło, limit prób logowania, żadnych zewnętrznych skryptów ani śledzenia. Kopię wszystkich danych pobierzesz jednym kliknięciem.
+## Features
 
-![Statystyki licznika przerwy: każdy pomiar jako punkt i linia kolejnych rekordów](docs/statystyki.png)
+- **Different kinds of habits.** Done or not done, an amount (glasses, kilometres, push-ups), or time with a timer that keeps counting after you close the app.
+- **Daily, weekly, monthly and yearly goals.** With a yearly goal, such as cycling 1000 km, you see what this month requires and whether you are ahead of the plan or behind it.
+- **Bad habits and abstinence timers.** When it last happened, how often it happens and how far you are from your record.
+- **Statistics that grow with your history.** Streaks, records, a calendar heatmap, trends, year-over-year comparison and links between habits.
+- **Phone and desktop.** Installs as an app (PWA), works offline and sends your changes once the connection is back. On iPhone there is also a widget that runs in the free Scriptable app.
+- **Privacy.** A single password-protected account, login attempt limits, no third-party scripts and no tracking. You can download a full backup at any time.
 
-<img src="docs/telefon.png" alt="Ekran główny na telefonie" width="300">
+![Abstinence timer statistics: every run as a dot, with a line of successive records](docs/statystyki.png)
 
-Dane na zrzutach są przykładowe. Interfejs jest po polsku.
+<img src="docs/telefon.png" alt="Main screen on a phone" width="300">
 
-## Technicznie
+The screenshots show made-up data.
 
-Czysty PHP, MariaDB i JavaScript bez frameworków. Nie ma Composera, npm, Dockera ani budowania: wgrywasz pliki na zwykły hosting i otwierasz stronę.
+## Requirements
 
-> **In English:** a self-hosted habit tracker in plain PHP, MariaDB and vanilla JavaScript. It has timers, yearly goals, offline support (PWA) and detailed statistics, with no dependencies and no build step. The interface is in Polish. MIT licensed.
+- PHP 8.0 or newer with `pdo_mysql` and `mbstring`
+- MariaDB or MySQL
+- HTTPS
 
-Wymagania: PHP 8.0+ (pdo_mysql, mbstring), MariaDB lub MySQL, HTTPS. Bez Composera, Node i zewnętrznych bibliotek.
+It is plain PHP and vanilla JavaScript. There is no Composer, npm, Docker or build step, so ordinary shared hosting is enough.
 
-## Instalacja
+## Installation
 
-1. W panelu hostingu utwórz pustą bazę MariaDB i włącz certyfikat SSL dla domeny.
-2. Wgraj **zawartość** folderu `app` do katalogu domeny, razem z ukrytymi plikami `.htaccess` (jest też w `lib/`). Jeśli hosting ma tam swój plik startowy `index.php` lub `index.html`, usuń go.
-3. Od razu otwórz adres strony. Pojawi się instalator: przepisz kod z pliku `lib/kod-instalacji.php`, który powstanie na serwerze, podaj dane bazy i wymyśl hasło do aplikacji. Tabele założą się same, a instalator potem się zablokuje.
-4. Sprawdź, że `https://twoja-domena/lib/schema.sql` zwraca błąd 403. Jeśli widać treść pliku, hosting nie obsługuje `.htaccess` (np. czysty nginx) i trzeba zablokować `lib/` w panelu.
+1. Create an empty database in your hosting panel and enable an SSL certificate for the domain.
+2. Upload the **contents** of the `app` folder to the domain's directory, including the hidden `.htaccess` files (there is one in `lib/` too). If your host put its own `index.php` or `index.html` there, delete it.
+3. Open the site right away. The installer asks for a code, which it has just saved on the server in `lib/kod-instalacji.php`. Copy the text after `//`, enter your database details and choose a password for the app. The installer creates the tables and then locks itself.
+4. Check that `https://your-domain/lib/schema.sql` returns a 403 error. If you can see the file, your server ignores `.htaccess` (plain nginx does, for example), and you need to block `lib/` and `config.php` in the server configuration.
 
-## Ikona na telefonie i komputerze
+## Updating
 
-- Android i Chrome/Edge na komputerze: Ustawienia w aplikacji, przycisk „Zainstaluj”. Na Androidzie przytrzymanie ikony pokazuje skróty „Włącz timer”, „Nawyki na dziś” i „Statystyki”.
-- iPhone: Safari, Udostępnij, „Do ekranu początkowego”.
+Upload the new files over the old ones and leave `config.php` in place. The database updates itself the first time you open the app and keeps your data. Open phones and computers switch to the new version on their own.
 
-## Widget na iPhonie
+## Adding it to your phone or computer
 
-Ustawienia, „Ustaw widget” prowadzi krok po kroku. Widget działa w darmowej aplikacji Scriptable (iOS 17 lub nowszy) i dodaje wpis przyciskiem „+” bez otwierania aplikacji.
+- **Android, and Chrome or Edge on a computer:** open Settings („Ustawienia”) and press „Zainstaluj”.
+- **iPhone:** in Safari, tap Share and then Add to Home Screen.
 
-- W polu „Parameter” widgetu wpisz nazwę nawyku albo kilka po przecinku. Możesz mieć wiele widgetów z tym samym skryptem.
-- Stan z innych urządzeń pojawia się po odświeżeniu widgetu przez iOS, zwykle co kilkanaście minut lub rzadziej. Po kliknięciu „+” od razu.
-- Dodanie wymaga internetu. Pomyłkę usuniesz w aplikacji, na liście wpisów.
-- Skrypt zawiera klucz, który pozwala tylko widzieć dzisiejszy stan i dodawać wpisy. Wyłącza go „Wyłącz widget”, zmiana hasła i „Wyloguj inne urządzenia”. Potem trzeba utworzyć nowy skrypt.
+### iPhone widget
 
-## Aktualizacja
+Settings („Ustawienia”) → „Ustaw widget” walks you through it. You need iOS 17 or newer and the free [Scriptable](https://apps.apple.com/app/id1405459188) app. The widget's + button adds an entry without opening the app.
 
-Wgraj nowe pliki na stare. `config.php` zostaje nietknięty, a baza zaktualizuje się sama przy pierwszym otwarciu i zachowa dane. Otwarte telefony i komputery same przełączą się na nową wersję.
+- In the widget's Parameter field, type a habit name, or several separated by commas.
+- iOS decides when a widget refreshes, usually every quarter of an hour or less often. Tapping + refreshes it at once.
+- The script contains a key that can only read today's status and add entries. Don't share it. Changing your password, logging out other devices or turning the widget off disables the key.
 
-## Kopia i hasło
+## Backup and password
 
-- Ustawienia, „Pobierz kopię”: plik JSON ze wszystkim, który można wczytać z powrotem.
-- Zapomniane hasło: dopisz w `config.php` wiersz `'reset_password' => 'nowe hasło',`, zaloguj się nim i usuń wiersz. Wszystkie urządzenia zostaną wylogowane. Każde hasło awaryjne działa tylko raz.
-- Logowanie wygasa po 90 dniach nieużywania i najpóźniej po roku. Po wylogowaniu dane znikają z urządzenia, gdy połączy się ono z serwerem.
-- Po 8 błędnych hasłach logowanie blokuje się na 15 minut. Urządzenie, na którym już się logowałeś, ma osobny limit, więc cudze próby go nie zablokują.
+- **Backup:** Settings → „Pobierz kopię” downloads a JSON file with everything, which you can load again later. CSV export is there too.
+- **Forgotten password:** add the line `'reset_password' => 'new password',` to `config.php`, log in with it and remove the line. All devices are logged out, and each reset password works only once.
+- **Sessions** end after 90 days without use, and after a year at most.
+- **Failed logins:** after 8 wrong passwords, login is blocked for 15 minutes. A device you have used before has its own limit, so strangers can't lock you out of it.
 
-## Złe nawyki i liczniki przerwy
+## How results are calculated
 
-- **Zły nawyk** (np. papierosy): „+” zapisuje wpis z bieżącą godziną. Inną godzinę, ilość lub dzień ustawisz po kliknięciu kafelka.
-- **Licznik przerwy** (np. bez alkoholu): start i stop zapisują pomiar. Miejsce w rankingu porównuje trwający pomiar z zakończonymi. Pomiar liczy się raz, w roku, w którym się zaczął, ale jego czas („Łącznie” w tabeli „Rok po roku”) dzieli się między lata o północy w Sylwestra.
-- Złe nawyki są domyślnie ukryte na ekranie głównym.
-- Oba typy nie wchodzą do wyniku dnia ani do rankingu nawyków.
-- Przeniesienie licznika do archiwum kończy trwający pomiar.
+- The daily score covers daily habits and habits set for chosen weekdays. Weekly, monthly and yearly goals have their own counters.
+- A day, week or month in progress doesn't lower your score while the goal can still be reached.
+- A skipped day doesn't break a streak.
+- For a yearly goal, whatever is missing is spread evenly over the remaining months. Get ahead and later months ask for less, fall behind and they ask for more.
+- Changing a goal applies from today, unless you choose to apply it to the whole history.
+- Bad habits and abstinence timers don't count towards the daily score. Bad habits are hidden from the main screen by default.
+- Charts appear once there is enough data for them. A habit's statistics show which ones are coming next, and when.
 
-## Wpisy z godziną
+## Project structure
 
-Każde dodanie ilości lub czasu zapisuje się z godziną. Listę widać po kliknięciu kafelka (wybrany dzień) i w statystykach nawyku. Tam też usuniesz wpis albo dodasz go z inną godziną. „−” zmniejsza najnowszy wpis. Wpisy sprzed tej funkcji są oznaczone „bez godziny”.
+| Path | What it does |
+| --- | --- |
+| `app/api.php` | API |
+| `app/install.php` | Installer |
+| `app/lib/` | Database, login, saving data, widget API |
+| `app/js/logic.js` | Calculations: goals, streaks, scores |
+| `app/js/store.js` | Offline work and sync |
+| `app/js/app.js`, `editor.js`, `stats.js`, `track.js`, `visits.js` | Screens |
+| `app/js/*charts.js` | Charts |
+| `app/js/widget.js` | iPhone widget script |
+| `app/sw.php` | Service worker |
 
-## Wykresy nawyków
+Comments in the code are in Polish.
 
-W statystykach każdego nawyku wykresy pojawiają się same, gdy mają z czego powstać. Karta „Wkrótce” podaje, od którego dnia pokażą się następne.
+## License
 
-- Od pierwszych dni: „Dziś na tle zwykłego dnia”, „Oś doby”, „Rekordy”, a przy złych nawykach także długość przerw i odstęp między wpisami. Do porównań nie wchodzi pierwszy dzień, bo zwykle jest niepełny.
-- Od 8. dnia „Tydzień w pigułce”, po dwóch tygodniach „Trend”, od drugiego miesiąca „Wyścig miesięcy”.
-- „Powiązania” potrzebują co najmniej 14 dni i pokazują się tylko wtedy, gdy różnicę trudno uznać za przypadek. Mówią, co idzie w parze, a nie co jest przyczyną.
-- Wykresy z godzinami biorą pod uwagę tylko wpisy z zapisaną godziną.
-
-## Licznik zajrzeń
-
-Ustawienia pokazują, ile razy aplikacja została otwarta, razem na telefonie i komputerze. Liczy się otwarcie i powrót po przerwie dłuższej niż 5 minut. Widget się nie liczy. Liczby są w tabeli `visits`, po jednym wierszu na dzień, i wchodzą do kopii JSON.
-
-## Cel roczny i porównanie lat
-
-- Karta celu pokazuje zapas albo stratę względem planu (ilość, procent, dni), a po przekroczeniu celu, o ile jest ponad nim. Plan to cel rozłożony równo na każdy dzień. Trwający dzień nie robi straty, póki się nie skończy.
-- Wykresy celu: „Droga do celu” z prognozą, „Zapas względem planu”, „Taśma miesięcy”, tabela „Miesiąc do miesiąca”, „Niebo wpisów” i „Co wyjdzie na koniec roku”. Gdy nawyk ma cele w kilku latach, rok wybiera się w karcie celu.
-- „Rok do roku” działa dla każdego nawyku i złego nawyku, także bez celu. Pojawia się, gdy są wpisy z co najmniej dwóch lat.
-- Historię sprzed początku śledzenia widać na wykresach, ale nie liczy się do celu, serii ani skuteczności.
-
-## Wykresy licznika przerwy
-
-Pojawiają się od dziesiątego zakończonego pomiaru; taśma czasu i mapa miesięcy, gdy historia ma ponad 60 dni, a wyścig lat od drugiego roku. Najechanie myszą albo dotknięcie wykresu pokazuje szczegóły.
-
-W edycji licznika, w polu „Liczba pomiarów”, wybierasz „Im mniej, tym lepiej” (domyślnie, np. bez alkoholu) albo „Im więcej, tym lepiej” (np. sauna). Od tego zależą kolory mapy miesięcy i opis wyścigu lat.
-
-## Co widać na ekranie głównym
-
-Każdy nawyk i licznik ma przełącznik „Na głównym” w zakładce Nawyki (i w edycji). Ukryte odsłania link „Pokaż wszystkie”, a po wyjściu z aplikacji chowają się znowu. Ukrycie nie zmienia wyników ani statystyk.
-
-## Jak liczone są wyniki
-
-- Wynik dnia obejmuje nawyki codzienne i w wybrane dni. Tygodniowe, miesięczne i roczne mają własne liczniki.
-- Trwający dzień, tydzień lub miesiąc nie obniża skuteczności, dopóki cel da się jeszcze osiągnąć.
-- Cel „X razy w miesiącu” obowiązuje od razu w pełnej wysokości, za cały miesiąc kalendarzowy. Gdy nawyk rusza tak późno, że celu nie da się już zrobić, ten miesiąc nie psuje serii ani skuteczności.
-- „Ilość na jeden raz” to ilość, którą trzeba uzbierać jednego dnia, żeby zaliczyć jeden raz.
-- Zmiana celu działa od dziś, chyba że wybierzesz „W całej historii”.
-- Cel roczny: brakująca liczba dzielona jest co miesiąc po równo na pozostałe miesiące. Kto nadrabia, ma potem mniejszy wymóg, kto zalega, większy.
-
-## Pliki
-
-`api.php` (API), `lib/` (baza, logowanie, zapis), `js/logic.js` (obliczenia), `js/store.js` (praca offline i synchronizacja), `js/app.js`, `js/editor.js`, `js/stats.js`, `js/track.js`, `js/visits.js` (ekrany), `js/*charts.js` (wykresy), `js/dates.js` (pola dat), `js/ui.js` (wspólne elementy), `lib/widget.php` i `js/widget.js` (widget), `sw.php` (tryb offline).
-
-## Licencja
-
-[MIT](LICENSE). Możesz używać, zmieniać i rozpowszechniać.
+[MIT](LICENSE)

@@ -1,0 +1,26 @@
+# Domyślnie nic nie trafia do repozytorium; wyjątki są wymienione niżej.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/docs/
+!/app/
+
+# Hasła i dane, nawet gdy leżą w app/ lub docs/
+config.*
+kod-instalacji.php
+*.sql
+!/app/lib/schema.sql
+*.csv
+*.json
+*.zip
+*.bak
+*.old
+*.orig
+*.save
+*.log
+*~
+.env*
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,115 @@
+<?php
+declare(strict_types=1);
+
+ini_set('display_errors', '0');
+require __DIR__ . '/lib/db.php';
+require __DIR__ . '/lib/auth.php';
+require __DIR__ . '/lib/habits.php';
+require __DIR__ . '/lib/widget.php';
+
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+
+function respond(array $data, int $status = 200): void
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    exit;
+}
+
+try {
+    if (!config()) {
+        respond(['error' => 'Aplikacja nie jest jeszcze zainstalowana.', 'need' => 'install'], 503);
+    }
+    $action = (string)($_GET['a'] ?? '');
+
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') { // pobieranie plików
+        if (!is_logged_in()) {
+            respond(['error' => 'Zaloguj się.', 'need' => 'login'], 401);
+        }
+        migrate();
+        // wszystkie tabele z jednej chwili, nawet gdy inne urządzenie właśnie coś zapisuje
+        db()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        db()->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+        $name = 'habits-' . date('Y-m-d');
+        if ($action === 'export') {
+            header("Content-Disposition: attachment; filename=\"$name.json\"");
+            respond(export_json());
+        }
+        if ($action === 'csv' || $action === 'csv_events') {
+            $file = $action === 'csv' ? $name : $name . '-zdarzenia';
+            header("Content-Disposition: attachment; filename=\"$file.csv\"");
+            header('Content-Type: text/csv; charset=utf-8');
+            $action === 'csv' ? export_csv() : export_events_csv((string)($_GET['tz'] ?? ''));
+            exit;
+        }
+        respond(['error' => 'Nieznany adres.'], 404);
+    }
+
+    if ($action === 'widget') { // widget na telefonie: własny klucz zamiast ciasteczka
+        if (!widget_key_ok((string)($_SERVER['HTTP_X_HABITS_KEY'] ?? ''))) {
+            respond(['error' => 'Klucz widgetu jest nieważny. Utwórz nowy skrypt w Ustawieniach aplikacji Habits.'], 401);
+        }
+        migrate();
+        $in = json_decode((string)file_get_contents('php://input', false, null, 0, 4096), true);
+        respond(widget(is_array($in) ? $in : []));
+    }
+
+    // własny nagłówek blokuje żądania podrobione z innych stron (CSRF)
+    if (($_SERVER['HTTP_X_HABITS'] ?? '') !== '1') {
+        respond(['error' => 'Niedozwolone żądanie.'], 403);
+    }
+    if ($action !== 'login' && !is_logged_in()) {
+        respond(['error' => 'Zaloguj się.', 'need' => 'login'], 401);
+    }
+    $limit = ['login' => 4096, 'import' => 8 << 20][$action] ?? 1 << 20;
+    $body = (string)file_get_contents('php://input', false, null, 0, $limit + 1);
+    if (strlen($body) > $limit) {
+        respond(['error' => 'Za dużo danych w jednym żądaniu.'], 413);
+    }
+    $in = json_decode($body, true);
+    if (!is_array($in)) {
+        throw new AppError('Nieprawidłowe dane.');
+    }
+
+    if ($action === 'login') {
+        login(is_string($in['password'] ?? null) ? $in['password'] : '');
+        respond(['ok' => true]);
+    }
+    migrate();
+    switch ($action) {
+        case 'sync':
+            respond(sync(array_values((array)($in['ops'] ?? [])), (int)($in['since'] ?? 0)));
+            // no break: respond() kończy skrypt
+        case 'logout':
+            logout();
+            break;
+        case 'logout_others':
+            logout_others();
+            break;
+        case 'password':
+            change_password((string)($in['old'] ?? ''), (string)($in['new'] ?? ''));
+            break;
+        case 'widget_state':
+            respond(['active' => setting('widget_key') !== null]);
+            // no break: respond() kończy skrypt
+        case 'widget_new':
+            respond(['key' => widget_key_new()]);
+            // no break
+        case 'widget_off':
+            widget_key_off();
+            break;
+        case 'import':
+            import_json($in);
+            break;
+        default:
+            respond(['error' => 'Nieznany adres.'], 404);
+    }
+    respond(['ok' => true]);
+} catch (AppError $e) {
+    respond(['error' => $e->getMessage()], 400);
+} catch (Throwable $e) {
+    error_log('habits: ' . $e);
+    respond(['error' => 'Błąd serwera. Szczegóły są w logu błędów PHP.'], 500);
+}

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const TYPES = ['check', 'count', 'time', 'bad', 'run']; // bad = bad habit, run = long timer
-const DEFAULT_PREFS = ['day_start' => 0, 'sound' => true, 'wake' => true, 'notify' => false, 'lang' => 'pl']; // the installer sets lang; databases from before the language choice were in Polish
+const DEFAULT_PREFS = ['day_start' => 0, 'sound' => true, 'wake' => true, 'notify' => false, 'lang' => 'pl', 'design' => 'classic']; // the installer sets lang; databases from before the language choice were in Polish
 
 function prefs(): array
 {
@@ -367,6 +367,7 @@ function apply_op(array $op, int $rev): void
                 'wake'      => !empty($p['wake']),
                 'notify'    => !empty($p['notify']),
                 'lang'      => v_enum($p['lang'] ?? prefs()['lang'], ['pl', 'en'], 'language'), // older code on the phone doesn't send the language
+                'design'    => v_enum($p['design'] ?? prefs()['design'], ['classic', 'technical'], 'look'),
             ]));
             break;
 

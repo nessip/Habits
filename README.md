@@ -12,12 +12,17 @@ The interface is available in **English and Polish**.
 - **Daily, weekly, monthly and yearly goals.** With a yearly goal, such as cycling 1000 km, you see what this month requires and whether you are ahead of the plan or behind it.
 - **Bad habits and long timers.** Track the time since your last cigarette or count the days without coffee: when it last happened, how often it happens and how far you are from your record.
 - **Statistics that grow with your history.** Streaks, records, a calendar heatmap, trends, year-over-year comparison and links between habits.
+- **Two looks.** Classic with colorful tiles, or technical with a table, thin lines and hatched charts. Choose one in Settings.
 - **Phone and desktop.** Installs as an app (PWA), works offline and sends your changes once the connection is back. On iPhone there is also a widget that runs in the free Scriptable app.
 - **Privacy.** A single password-protected account, login attempt limits, no third-party scripts and no tracking. You can download a full backup at any time.
 
 ![Long timer statistics: every run as a dot, with a line of successive records](docs/statistics.png)
 
 <img src="docs/phone.png" alt="Main screen on a phone" width="300">
+
+The technical look:
+
+![Main screen in the technical look: habits as rows of a table with a chart of the last 30 days](docs/technical.png)
 
 The screenshots show made-up data.
 
@@ -88,6 +93,7 @@ The code is written in English. The Polish texts are in `js/pl.js` and `lib/pl.p
 | `js/store.js` | Offline work and sync |
 | `js/app.js`, `editor.js`, `stats.js`, `track.js`, `visits.js` | Screens |
 | `js/*charts.js` | Charts |
+| `js/design.js`, `css/theme.css` | Technical look |
 | `js/widget.js` | iPhone widget script |
 | `js/i18n.js`, `pl.js`, `lib/lang.php`, `pl.php` | Language selection and Polish texts |
 | `sw.php` | Service worker |

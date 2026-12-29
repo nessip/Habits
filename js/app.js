@@ -7,6 +7,7 @@ import { calendar, toggleCalendar } from './dates.js';
 import { look, visitsCard } from './visits.js';
 import { openEditor, templatesView, editorActions } from './editor.js';
 import { tr, LANG, setLang } from './i18n.js';
+import { setDesign } from './design.js';
 
 const app = $('#app');
 export const today = () => L.todayNumber(state.prefs.day_start);
@@ -89,7 +90,7 @@ function todayView() {
   </div>`;
 }
 
-/** The last 30 days as small columns; a long timer shows its last 30 runs instead. */
+/** The last 30 days as small columns, visible in the technical look; a long timer shows its last 30 runs instead. */
 function strip(h, n) {
   let v;
   if (h.type === 'run') { const r = h.runs.slice(-30).map(r => (r.ended ?? Date.now()) - r.started), m = Math.max(...r, 1); v = r.map(x => x / m); }
@@ -105,7 +106,7 @@ function tile(h, n) {
   if (L.isTracked(h)) {
     const [btn, lines, bottom] = trackTile(h, n);
     return `<article class="tile" data-key="t${h.id}" style="--hc:${h.color};--ink:${inkOn(h.color)}">
-      <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="btns">${btn}</span></div>
+      <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="grow"></span><span class="btns">${btn}</span></div>
       <button class="name" data-act="open" data-h="${h.id}">${esc(h.name)}</button><div class="info">${lines.map(l => `<p>${l}</p>`).join('')}</div>${strip(h, n)}${bottom}</article>`;
   }
   const p = L.planOn(h, n), e = L.entry(h, n), t = today(), done = L.isDone(h, n), goal = L.goalInfo(h, n);
@@ -121,10 +122,10 @@ function tile(h, n) {
     btn = (goal ? '' : ring(L.progress(h, n), 50, 6)) + step;
   }
   const lines = [];
-  let goalBars = ''; // the strip shows the progress of the other habits
+  let bars;
   if (goal) {
     lines.push(tr`Today ${esc(amount(h, goal.today))}${goal.dayNeed > 0 ? ` ${tr`of ${esc(amount(h, up(h, goal.dayNeed)))}`}` : ''}`);
-    goalBars = `<div class="goal">
+    bars = `<div class="goal">
       ${goal.single ? '' : `<span><small>${MONTHS_LONG[goal.month]}</small><small>${short(h, goal.monthSum)} / ${short(h, up(h, goal.monthNeed))}</small></span>${bar(goal.monthNeed ? goal.monthSum / goal.monthNeed : 1)}`}
       <span><small>${goal.year}</small><small>${short(h, goal.total)} / ${short(h, goal.target)}</small></span>${bar(goal.total / goal.target)}</div>`;
   } else {
@@ -133,14 +134,15 @@ function tile(h, n) {
     if (month) lines.push(tr`${month.count} of ${month.need} ${n === t ? tr('this month') : tr('that month')}`);
     if (h.type === 'check') { if (p.freq !== 'weekly' && !month) lines.push(done ? tr('Done') : tr('To do')); }
     else lines.push(`${done ? icon('check') : ''}${times ? (n === t ? tr('Today: ') : tr('That day: ')) : ''}<span ${running ? 'data-live="value"' : ''}>${num(h.type === 'time' ? Math.floor(e.value + .01) : e.value)}</span> / ${num(p.target)} ${esc(h.unit)}`);
+    bars = bar(L.progress(h, n));
   }
   if (e.skipped) lines.splice(0, 9, tr('Skipped'));
   else if (p.freq === 'days' && !L.isDue(h, n)) lines[0] = tr('Day off') + (e.value ? ' · ' + lines[0] : '');
   if (running) lines.push('<b data-live="clock"></b>');
   return `<article class="tile ${done ? 'done' : ''} ${e.skipped ? 'skipped' : ''}" data-key="t${h.id}" style="--hc:${h.color};--ink:${inkOn(h.color)}">
-    <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="btns">${btn}</span></div>
+    <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="grow"></span><span class="btns">${btn}</span></div>
     <button class="name" data-act="open" data-h="${h.id}">${esc(h.name)}</button>
-    <div class="info">${lines.map(l => `<p>${l}</p>`).join('')}</div>${strip(h, n)}${goalBars}</article>`;
+    <div class="info">${lines.map(l => `<p>${l}</p>`).join('')}</div>${strip(h, n)}${bars}</article>`;
 }
 /** The required amount rounded up: whole units and minutes, fractions only for small goals (e.g. km). */
 export const up = (h, v) => { const f = v >= 20 || h.type === 'time' ? 1 : 10; return Math.max(0, Math.ceil(v * f - 1e-6)) / f; };
@@ -355,6 +357,7 @@ function settingsView() {
     <button class="btn" data-act="widget">${tr('Set up widget')}</button></section>
   <section class="card"><h2>${tr('Day and timer')}</h2>
     <label class="switch"><span>Język / Language<small>${tr('On all devices')}</small></span><select data-act-change="pref" data-k="lang">${[['pl', 'Polski'], ['en', 'English']].map(([k, n]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="switch"><span>${tr('Look')}<small>${tr('On all devices')}</small></span><select data-act-change="pref" data-k="design">${[['classic', tr('Classic')], ['technical', tr('Technical')]].map(([k, n]) => `<option value="${k}" ${k === (p.design || 'classic') ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="switch"><span>${tr('A new day starts at<small>For people who finish their day after midnight')}</small></span><select data-act-change="pref" data-k="day_start">${[0, 1, 2, 3, 4, 5, 6].map(i => `<option value="${i}" ${i === p.day_start ? 'selected' : ''}>${String(i).padStart(2, '0')}:00</option>`).join('')}</select></label>
     ${sw('sound', tr('Sound when the goal is reached'), tr('While the timer is open'))}${sw('wake', tr('Keep the screen on'), tr('While the big timer is visible'))}${sw('notify', tr('Goal notification'), tr('The phone may delay or block it when it puts the app to sleep'))}</section>
   <section class="card"><h2>${tr('Data')}</h2><p>${tr('The JSON backup contains everything and can be loaded back. The CSV opens in Excel.')}</p>
@@ -477,7 +480,7 @@ const changes = {
   },
   hide: el => push({ t: 'habit.hide', h: +el.dataset.h, hidden: !el.checked }),
   pref: async el => {
-    const k = el.dataset.k, v = k === 'day_start' ? +el.value : k === 'lang' ? el.value : el.checked;
+    const k = el.dataset.k, v = k === 'day_start' ? +el.value : k === 'lang' || k === 'design' ? el.value : el.checked;
     if (k === 'notify' && v && await window.Notification?.requestPermission() !== 'granted') {
       el.checked = false;
       return toast(tr("The browser didn't allow notifications"));
@@ -541,8 +544,10 @@ function newDay() {
 
 // language changed on another device; an open sheet has to be closed first, so that typing isn't interrupted
 const followLang = () => { if (state.loaded && !state.need && !$('#sheet').open) setLang(state.prefs.lang); };
-listen(() => { newDay(); render(); look(); followLang(); }, (id, msg) => toast(msg));
+const followDesign = () => { if (state.loaded && !state.need) setDesign(state.prefs.design); };
+listen(() => { followDesign(); newDay(); render(); look(); followLang(); }, (id, msg) => toast(msg));
 initTooltip();
+followDesign();
 if (!openFromHash()) render();
 look();
 sync().then(() => openFromHash());

@@ -3,6 +3,7 @@ import * as L from './logic.js';
 import { esc, num, plural, chart, duration, moment, inkOn, pickers, DAYS, DAYS_LONG, MONTHS } from './ui.js';
 import { card, width, table } from './stats.js';
 import { tr } from './i18n.js';
+import { technical } from './design.js';
 
 const HOUR = 3600000, DAY = 86400000;
 const measures = n => `${num(n)} ${plural(n, 'run', 'runs')}`;
@@ -133,8 +134,9 @@ function tape(runs, lens, now) {
 
 /** Color of a map cell (0–1) and a readable text color on top of it. */
 function shade(hex, p) {
-  // the habit color toned down with --tone, on the background --cell
-  const mix = [1, 3, 5].map((i, k) => Math.round((parseInt(hex.slice(i, i + 2), 16) * .66 + [195, 205, 214][k] * .34) * p + [26, 39, 52][k] * (1 - p)).toString(16).padStart(2, '0')).join('');
+  // the background is --cell; the technical look also tones the color down with --tone
+  const tone = (v, k) => technical ? v * .66 + [195, 205, 214][k] * .34 : v, cell = technical ? [26, 39, 52] : [43, 44, 55];
+  const mix = [1, 3, 5].map((i, k) => Math.round(tone(parseInt(hex.slice(i, i + 2), 16), k) * p + cell[k] * (1 - p)).toString(16).padStart(2, '0')).join('');
   return `fill="#${mix}" data-ink="${inkOn('#' + mix)}"`;
 }
 /** Grid of cells: rows [{name, cells: [{v, text, tip}|null]}]; intensity by rank among the values, or given directly. */
@@ -144,7 +146,7 @@ export function grid(title, cols, rows, color, { cell = 30, rank = false, every 
   const p = v => !v ? 0 : .14 + .86 * (rank ? (all.lastIndexOf(v) + 1) / all.length : v / max);
   return svg('', W, H, title, rows.map((r, i) => text(left - 8, i * cell + cell / 2 + 3, r.name, 'end') + r.cells.map((c, j) => {
     if (!c) return '';
-    const s = shade(color, p(c.v)), ink = s.match(/data-ink="(.*?)"/)[1], x = left + j * cw, at = `x="${f1(x + 1)}" y="${i * cell + 1}" width="${f1(cw - 2)}" height="${cell - 2}"`;
+    const s = shade(color, p(c.v)), ink = s.match(/data-ink="(.*?)"/)[1], x = left + j * cw, at = `x="${f1(x + 1)}" y="${i * cell + 1}" width="${f1(cw - 2)}" height="${cell - 2}" rx="4"`;
     return `<rect ${at} ${s.replace(/ data-ink.*/, '')}/>${c.text ? `<text class="celltext" fill="${ink}" x="${f1(x + cw / 2)}" y="${i * cell + cell / 2 + 4}" text-anchor="middle">${c.text}</text>` : ''}<rect class="cellhit" ${at} data-tip="${esc(c.tip)}"/>`;
   }).join('')).join('') + cols.map((c, j) => j % every ? '' : text(left + (j + .5) * cw, H - 4, c)).join(''));
 }
@@ -239,7 +241,7 @@ export function stacked(rows, names, colors, title, { wide = true, left = 44, he
     const top = k * row, all = r.counts.reduce((a, b) => a + b, 0);
     g += text(left - 8, top + tall / 2 + 4, r.name, 'end', r.strong ? 'axis strong' : 'axis');
     if (!all) {
-      const at = `x="${left}" y="${top}" width="${W - left}" height="${tall}"`;
+      const at = `x="${left}" y="${top}" width="${W - left}" height="${tall}" rx="4"`;
       g += `<rect class="${r.empty?.tip ? 'lane carry' : 'lane'}" ${at}/>` + (r.empty ? text(left + 12, top + tall / 2 + 4, r.empty.text, 'start', r.empty.tip ? 'axis strong' : 'axis') : '')
         + (r.empty?.tip ? `<rect class="cellhit" ${at} data-tip="${esc(r.empty.tip)}"/>` : '');
       return;
@@ -247,7 +249,7 @@ export function stacked(rows, names, colors, title, { wide = true, left = 44, he
     let x = left;
     r.counts.forEach((c, i) => {
       if (!c) return;
-      const w = (W - left) * c / all, label = share(c / all), at = `x="${f1(x)}" y="${top}" width="${f1(Math.max(1, w - (w > 5 ? 2 : .5)))}" height="${tall}"`;
+      const w = (W - left) * c / all, label = share(c / all), at = `x="${f1(x)}" y="${top}" width="${f1(Math.max(1, w - (w > 5 ? 2 : .5)))}" height="${tall}" rx="${w > 10 ? 4 : 0}"`;
       g += `<rect ${at} fill="${colors[i]}"/>` + (w > label.length * 7 + 8 ? `<text class="celltext" fill="${BAND_COLORS.indexOf(colors[i]) < 2 ? '#fff' : '#000'}" x="${f1(x + w / 2 - 1)}" y="${top + tall / 2 + 4}" text-anchor="middle">${label}</text>` : '')
         + `<rect class="cellhit" ${at} data-tip="${esc(tr`${r.long || r.name}, ${names[i]}
 ${label} (${num(c)} of ${num(all)})`)}"/>`;

@@ -32,7 +32,7 @@ export function visitsCard() {
   const now = state.visits.get(t) || 0, peak = best[1], from = t - 29, top = Math.max(1, ...all.filter(([d]) => d >= from).map(r => r[1]));
   const bars = Array.from({ length: 30 }, (_, i) => {
     const n = from + i, v = state.visits.get(n) || 0, h = v / top * 76;
-    return `<rect class="mark" x="${i * 10 + 1}" y="${(80 - h).toFixed(1)}" width="8" height="${h.toFixed(1)}"/><rect class="hit" x="${i * 10}" y="0" width="10" height="80" ${n < start ? '' : `data-tip="${longDate(n)}\n${times(v)}"`}/>`;
+    return `<rect class="mark" x="${i * 10 + 1}" y="${(80 - h).toFixed(1)}" width="8" height="${h.toFixed(1)}" rx="1.5"/><rect class="hit" x="${i * 10}" y="0" width="10" height="80" ${n < start ? '' : `data-tip="${longDate(n)}\n${times(v)}"`}/>`;
   }).join('');
   return `<section class="card visits"><h2>${tr('App visits')}</h2>
     <p><b class="big">${tr`${num(total)}</b> <span class="muted">${plural(total, 'time', 'times')} since ${date(start)}`}</span></p>

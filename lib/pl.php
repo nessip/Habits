@@ -58,6 +58,7 @@ return [
     'value' => 'wartość',
     'visits' => 'zajrzenia',
     'language' => 'język',
+    'look' => 'wygląd',
     // CSV and widget
     'date' => 'data',
     'start' => 'początek',

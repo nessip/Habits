@@ -89,12 +89,24 @@ function todayView() {
   </div>`;
 }
 
+/** The last 30 days as small columns; a long timer shows its last 30 runs instead. */
+function strip(h, n) {
+  let v;
+  if (h.type === 'run') { const r = h.runs.slice(-30).map(r => (r.ended ?? Date.now()) - r.started), m = Math.max(...r, 1); v = r.map(x => x / m); }
+  else {
+    const days = Array.from({ length: 30 }, (_, i) => n - 29 + i), raw = days.map(d => h.type === 'bad' ? L.eventSum(h, d, d) : L.entry(h, d).value);
+    const top = Math.max(...raw, 1e-9);
+    v = raw.map((x, i) => h.type !== 'bad' && !L.isGoal(h) ? L.progress(h, days[i]) : x / top);
+  }
+  return `<span class="strip" aria-hidden="true">${v.map(x => `<i style="--v:${x.toFixed(2)}"></i>`).join('')}</span>`;
+}
+
 function tile(h, n) {
   if (L.isTracked(h)) {
     const [btn, lines, bottom] = trackTile(h, n);
-    return `<article class="tile" data-key="t${h.id}" style="--c:${h.color};--ink:${inkOn(h.color)}">
-      <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="grow"></span>${btn}</div>
-      <button class="name" data-act="open" data-h="${h.id}">${esc(h.name)}</button>${lines.map(l => `<p>${l}</p>`).join('')}${bottom}</article>`;
+    return `<article class="tile" data-key="t${h.id}" style="--hc:${h.color};--ink:${inkOn(h.color)}">
+      <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="btns">${btn}</span></div>
+      <button class="name" data-act="open" data-h="${h.id}">${esc(h.name)}</button><div class="info">${lines.map(l => `<p>${l}</p>`).join('')}</div>${strip(h, n)}${bottom}</article>`;
   }
   const p = L.planOn(h, n), e = L.entry(h, n), t = today(), done = L.isDone(h, n), goal = L.goalInfo(h, n);
   const month = p.freq === 'monthly' && L.monthInfo(h, n, t);
@@ -109,10 +121,10 @@ function tile(h, n) {
     btn = (goal ? '' : ring(L.progress(h, n), 50, 6)) + step;
   }
   const lines = [];
-  let bars;
+  let goalBars = ''; // the strip shows the progress of the other habits
   if (goal) {
     lines.push(tr`Today ${esc(amount(h, goal.today))}${goal.dayNeed > 0 ? ` ${tr`of ${esc(amount(h, up(h, goal.dayNeed)))}`}` : ''}`);
-    bars = `<div class="goal">
+    goalBars = `<div class="goal">
       ${goal.single ? '' : `<span><small>${MONTHS_LONG[goal.month]}</small><small>${short(h, goal.monthSum)} / ${short(h, up(h, goal.monthNeed))}</small></span>${bar(goal.monthNeed ? goal.monthSum / goal.monthNeed : 1)}`}
       <span><small>${goal.year}</small><small>${short(h, goal.total)} / ${short(h, goal.target)}</small></span>${bar(goal.total / goal.target)}</div>`;
   } else {
@@ -121,18 +133,17 @@ function tile(h, n) {
     if (month) lines.push(tr`${month.count} of ${month.need} ${n === t ? tr('this month') : tr('that month')}`);
     if (h.type === 'check') { if (p.freq !== 'weekly' && !month) lines.push(done ? tr('Done') : tr('To do')); }
     else lines.push(`${done ? icon('check') : ''}${times ? (n === t ? tr('Today: ') : tr('That day: ')) : ''}<span ${running ? 'data-live="value"' : ''}>${num(h.type === 'time' ? Math.floor(e.value + .01) : e.value)}</span> / ${num(p.target)} ${esc(h.unit)}`);
-    bars = bar(L.progress(h, n));
   }
   if (e.skipped) lines.splice(0, 9, tr('Skipped'));
   else if (p.freq === 'days' && !L.isDue(h, n)) lines[0] = tr('Day off') + (e.value ? ' · ' + lines[0] : '');
   if (running) lines.push('<b data-live="clock"></b>');
-  return `<article class="tile ${done ? 'done' : ''} ${e.skipped ? 'skipped' : ''}" data-key="t${h.id}" style="--c:${h.color};--ink:${inkOn(h.color)}">
-    <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="grow"></span>${btn}</div>
+  return `<article class="tile ${done ? 'done' : ''} ${e.skipped ? 'skipped' : ''}" data-key="t${h.id}" style="--hc:${h.color};--ink:${inkOn(h.color)}">
+    <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="btns">${btn}</span></div>
     <button class="name" data-act="open" data-h="${h.id}">${esc(h.name)}</button>
-    ${lines.map(l => `<p>${l}</p>`).join('')}${bars}</article>`;
+    <div class="info">${lines.map(l => `<p>${l}</p>`).join('')}</div>${strip(h, n)}${goalBars}</article>`;
 }
 /** The required amount rounded up: whole units and minutes, fractions only for small goals (e.g. km). */
-export const up = (h, v) => { const f = v >= 20 || h.type === 'time' ? 1 : 10; return Math.ceil(v * f - 1e-6) / f; };
+export const up = (h, v) => { const f = v >= 20 || h.type === 'time' ? 1 : 10; return Math.max(0, Math.ceil(v * f - 1e-6)) / f; };
 const short = (h, v) => h.type === 'time' ? (v >= 600 ? num(v / 60, 0) + ' h' : esc(minutes(v))) : num(v, 1);
 
 // ---------- habit details for a given day ----------
@@ -162,7 +173,7 @@ export function openHabit(id) {
 function progressBox(h, n) {
   const goal = L.goalInfo(h, n), month = L.planOn(h, n)?.freq === 'monthly' && L.monthInfo(h, n, today());
   if (goal) return goalBox(h, goal);
-  return month ? `<div class="goalbox" style="--c:${h.color}"><div><span>${tr`${MONTHS_LONG[L.monthOf(n)]}: goal ${month.need} ${plural(month.need, 'time', 'times')}</span><b>${month.count}`}</b></div>${bar(month.need ? month.count / month.need : 1)}</div>` : '';
+  return month ? `<div class="goalbox" style="--hc:${h.color}"><div><span>${tr`${MONTHS_LONG[L.monthOf(n)]}: goal ${month.need} ${plural(month.need, 'time', 'times')}</span><b>${month.count}`}</b></div>${bar(month.need ? month.count / month.need : 1)}</div>` : '';
 }
 const dayList = (h, n) => logList(h, L.dayLog(h, state.sessions, n, n), true);
 export const sheetHead = t => `<div class="sheethead"><h2 id="sheet-title">${t}</h2><button class="round" data-act="close" aria-label="${tr('Close')}">${icon('close')}</button></div>`;
@@ -188,7 +199,7 @@ export function goalBox(h, g, brief = false) {
       text.push(diff ? tr`${now ? tr('You are') : tr('That day you were')} <b>${esc(amount(h, Math.abs(diff)))} ${diff > 0 ? tr('above') : tr('below')} plan</b>, ${diff > 0 ? tr`${share}% ahead` : tr`${share}% behind`}.` : tr("You're exactly on plan."));
     }
   }
-  return `<div class="goalbox" style="--c:${h.color}">
+  return `<div class="goalbox" style="--hc:${h.color}">
     ${g.single ? '' : `<div><span>${tr`${MONTHS_LONG[g.month]}: target ${a(g.monthNeed)}</span><b>${esc(amount(h, g.monthSum))}`}</b></div>${bar(g.monthNeed ? g.monthSum / g.monthNeed : 1)}`}
     <div><span>${tr`${g.year}: goal ${esc(amount(h, g.target))}</span><b>${esc(amount(h, g.total))}`}</b></div>${bar(g.total / g.target, over > 0 ? g.target / g.total : 0)}
     ${text.length ? `<p>${text.join(' ')}</p>` : ''}</div>`;
@@ -201,7 +212,7 @@ const elapsed = () => state.timer ? Math.max(0, (Date.now() - state.timer.starte
 function timerBar() {
   const h = state.timer && habit(state.timer.h);
   if (!h) return '';
-  return `<aside class="timerbar" style="--c:${h.color};--ink:${inkOn(h.color)}" aria-label="${tr('Running timer')}">
+  return `<aside class="timerbar" style="--hc:${h.color};--ink:${inkOn(h.color)}" aria-label="${tr('Running timer')}">
     <button class="name" data-act="timer-open"><span class="emoji">${esc(h.icon)}</span><span>${esc(h.name)}</span><b data-live="clock"></b></button>
     <button class="tick on" data-act="timer-stop" aria-label="${tr('Stop and save')}">${icon('stop')}</button></aside>`;
 }
@@ -216,7 +227,7 @@ function openTimer() {
   const h = state.timer && habit(state.timer.h);
   if (!h) return openTimerPicker();
   sheet(`${sheetHead(`${esc(h.icon)} ${esc(h.name)}`)}
-    <div class="timer" style="--c:${h.color};--ink:${inkOn(h.color)}">${ring(0, 240, 14, '<b data-live="clock"></b><small data-live="left"></small>', 'data-live="ring"')}
+    <div class="timer" style="--hc:${h.color};--ink:${inkOn(h.color)}">${ring(0, 240, 14, '<b data-live="clock"></b><small data-live="left"></small>', 'data-live="ring"')}
     <button class="btn accent wide" data-act="timer-stop">${tr`${icon('stop')} Stop and save`}</button>
     <button class="btn plain" data-act="timer-cancel">${tr('Discard without saving')}</button></div>
     <p class="hint">${tr('You can close the app. The time keeps counting and will be correct when you come back.')}</p>`, 'small');
@@ -320,7 +331,7 @@ export function planText(h, n = today()) {
 function habitsView() {
   const list = active(), arch = state.habits.filter(h => h.archived), t = today();
   if (!state.habits.length) return templatesView();
-  const row = (h, i) => `<li data-key="h${h.id}" style="--c:${h.color}"><span class="emoji">${esc(h.icon)}</span>
+  const row = (h, i) => `<li data-key="h${h.id}" style="--hc:${h.color}"><span class="emoji">${esc(h.icon)}</span>
     <div class="grow"><b>${esc(h.name)}</b><small>${esc(planText(h))}${h.start > t ? ` ${tr`· starts ${date(h.start)}`}` : !h.archived && !L.planOn(h, t) ? tr(' · ended') : ''}</small></div>
     ${h.archived ? `<button class="btn" data-act="restore" data-h="${h.id}">${tr('Restore')}</button><button class="btn danger" data-act="delete" data-h="${h.id}">${tr('Delete')}</button>` : `
     <label class="switch onmain"><small>${tr('On main screen')}</small><input type="checkbox" role="switch" data-act-change="hide" data-h="${h.id}" aria-label="${tr`${esc(h.name)}: show on the main screen`}" ${h.hidden ? '' : 'checked'}></label>

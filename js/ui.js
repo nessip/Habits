@@ -69,7 +69,7 @@ export const icon = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="tru
 
 export function ring(p, size, width, inner = '', attrs = '') {
   const r = (size - width) / 2, c = 2 * Math.PI * r;
-  return `<span class="ring" style="width:${size}px;height:${size}px" ${attrs}><svg viewBox="0 0 ${size} ${size}" aria-hidden="true">
+  return `<span class="ring" style="--p:${Math.min(1, p || 0).toFixed(3)};width:${size}px;height:${size}px" ${attrs}><svg viewBox="0 0 ${size} ${size}" aria-hidden="true">
     <circle class="track" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${width}"/>
     <circle class="val" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${width}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - Math.min(1, p))).toFixed(2)}" ${p > 0 ? '' : 'opacity="0"'}/>
   </svg>${inner}</span>`;
@@ -136,6 +136,7 @@ export const closeSheet = () => $('#sheet').close();
 
 // ---------- charts (SVG) ----------
 
+let hatches = 0;
 function niceMax(v) {
   if (v <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(v));
@@ -154,20 +155,20 @@ export function chart(items, { type = 'bar', max, fmt = v => num(v), ref, second
   const W = Math.max(260, width), iw = W - left - right, ih = H - top - bottom;
   const slot = iw / items.length, x = i => left + slot * (i + .5), y = v => top + ih * (1 - Math.min(v, top1) / top1);
   let g = ticks.map(t => `<line class="grid" x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${left - 8}" y="${y(t) + 4}" text-anchor="end">${esc(fmt(t))}</text>`).join('');
-  const every = Math.ceil(Math.max(...items.map(i => i.label.length)) * 7.2 / slot) || 1;
+  const every = Math.ceil(Math.max(...items.map(i => i.label.length)) * 9.6 / slot) || 1;
   // labels counted from the end, so that the newest period always has one
-  items.forEach((it, i) => { if (it.label && (labels === 'all' || (items.length - 1 - i) % every === 0)) g += `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(it.label)}</text>`; });
+  items.forEach((it, i) => { if (it.label && (labels === 'all' || (items.length - 1 - i) % every === 0)) g += `<text class="axis" x="${Math.min(x(i), W - it.label.length * 3.7)}" y="${H - 6}" text-anchor="middle">${esc(it.label)}</text>`; });
 
   if (type === 'bar') {
     const w = Math.min(24, Math.max(2, slot - Math.max(2, slot * .3)));
     items.forEach((it, i) => {
       if (!it.value) return;
-      const y0 = y(0), y1 = Math.min(y(it.value), y0 - 2), r = Math.min(4, w / 2, y0 - y1);
-      g += `<path class="mark m${i}" d="M${x(i) - w / 2} ${y0}V${y1 + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${y0}z"/>`;
+      const y0 = y(0), y1 = Math.min(y(it.value), y0 - 2);
+      g += `<path class="mark m${i}" d="M${x(i) - w / 2} ${y0}V${y1.toFixed(1)}h${w}V${y0}z"/>`;
     });
   } else {
     let d = '', pen = false;
-    items.forEach((it, i) => { if (it.value == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)} ${y(it.value).toFixed(1)}`; pen = true; });
+    items.forEach((it, i) => { if (it.value == null) { pen = false; return; } d += pen ? `H${(x(i) - slot / 2).toFixed(1)}V${y(it.value).toFixed(1)}H${x(i).toFixed(1)}` : `M${x(i).toFixed(1)} ${y(it.value).toFixed(1)}`; pen = true; });
     if (second) g += `<path class="ref" d="M${second.map((v, i) => x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('L')}"/>`;
     g += `<path class="line" d="${d}"/>`;
     const last = items.findLastIndex(i => i.value != null);
@@ -175,7 +176,8 @@ export function chart(items, { type = 'bar', max, fmt = v => num(v), ref, second
   }
   if (ref) g += `<line class="ref" x1="${left}" x2="${W - right}" y1="${y(ref.value)}" y2="${y(ref.value)}"/><text class="reflabel" x="${W - right + 7}" y="${y(ref.value) + 4}">${esc(ref.name)}</text>`;
   g += items.map((it, i) => `<rect class="hit" x="${left + slot * i}" y="${top}" width="${slot}" height="${ih + bottom}" data-tip="${esc(it.tip)}"/>`).join('');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${g}</svg>`;
+  const id = 'hatch' + hatches++; // a pattern takes the color from the chart it is in, so every chart needs its own
+  return `<svg class="chart" style="--fill:url(#${id})" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}"><defs><pattern id="${id}" class="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6"/><path d="M0 0V6"/></pattern></defs>${g}</svg>`;
 }
 
 /** Charts with dense points: data-near="key" on the svg, and here a function (x, y) → {x, y, d, tip} | null. */

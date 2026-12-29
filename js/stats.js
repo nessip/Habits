@@ -16,7 +16,7 @@ const span = s => `${s.cur} ${plural(s.cur, ...PERIODS[s.kind])}`;
 export function ranking(habits, t, a = t - 29, name = tr('30 days')) {
   const rows = habits.map(h => ({ h, r: L.rate(h, a, t, t) })).filter(x => x.r != null).sort((x, y) => y.r - x.r);
   return `<div class="cardhead"><h2>${tr('Habit ranking')}</h2><span class="muted">${name}</span></div>
-    ${rows.length ? `<ol class="ranking">${rows.map(({ h, r }) => `<li data-key="r${h.id}" style="--c:${h.color}"><a href="#statistics/${h.id}"><span class="emoji">${esc(h.icon)}</span><span class="grow">${esc(h.name)}</span>${bar(r)}<b>${pct(r)}</b></a></li>`).join('')}</ol>`
+    ${rows.length ? `<ol class="ranking">${rows.map(({ h, r }) => `<li data-key="r${h.id}" style="--hc:${h.color}"><a href="#statistics/${h.id}"><span class="emoji">${esc(h.icon)}</span><span class="grow">${esc(h.name)}</span>${bar(r)}<b>${pct(r)}</b></a></li>`).join('')}</ol>`
     : tr('<p class="muted">The ranking appears after the first entries.</p>')}`;
 }
 
@@ -36,7 +36,7 @@ export function heatmap(habits, t, one = null) {
   }
   const labels = [0, 2, 4, 6].map(i => `<span class="d" style="grid-area:${i + 2}/1">${DAYS[i]}</span>`).join('');
   return `<div class="cardhead"><h2>${one ? tr('Calendar') : tr('All habits')}</h2><select data-act-change="weeks" aria-label="${tr('Calendar range')}">${[13, 26, 53].map(w => `<option value="${w}" ${w === weeks ? 'selected' : ''}>${w} ${plural(w, 'week', 'weeks')}</option>`).join('')}</select></div>
-    <div class="heat-scroll" ${one ? `style="--c:${one.color}"` : ''}><div class="heatgrid" style="--w:${weeks}">${months}${labels}${cells}</div></div>
+    <div class="heat-scroll" ${one ? `style="--hc:${one.color}"` : ''}><div class="heatgrid" style="--w:${weeks}">${months}${labels}${cells}</div></div>
     <div class="legend"><span><i class="none"></i> ${tr('Not planned</span><span>Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More')}</span></div>`;
 }
 const level = s => s <= 0 ? 0 : s >= 1 ? 4 : s >= .67 ? 3 : s >= .34 ? 2 : 1;
@@ -81,7 +81,7 @@ function delta(now, before) {
 export function statsView(id) {
   const t = today(), one = id ? habit(id) : null;
   const all = state.habits.filter(h => h.start <= t);
-  if (one && L.isTracked(one)) return `${filters(one)}<div style="--c:${one.color}" class="onehabit"><p class="lead"><span class="emoji">${esc(one.icon)}</span> <b>${esc(one.name)}</b></p>${trackStats(one, t)}</div>`;
+  if (one && L.isTracked(one)) return `${filters(one)}<div style="--hc:${one.color}" class="onehabit"><p class="lead"><span class="emoji">${esc(one.icon)}</span> <b>${esc(one.name)}</b></p>${trackStats(one, t)}</div>`;
   if (!all.length) return tr('<h1>Statistics</h1><p class="muted">Statistics appear when your first habit starts.</p>');
   if (one && one.start > t) return `${filters(one)}<p class="muted">${tr`This habit starts on ${date(one.start)}. ${esc(planText(one))}.`}</p>`;
   const firstDay = one ? L.firstDay(one) : Math.min(...all.map(h => h.start));
@@ -172,7 +172,7 @@ function habitStats(h, a, t, prev) {
   const secs = sessions.reduce((x, y) => x + y.seconds, 0), longest = Math.max(0, ...sessions.map(x => x.seconds));
   const goal = isGoal ? goalCards(h, t, goalYear) : { top: '', more: '' };
   const more = habitCharts(h, t, a, sessions.length ? [w => card(tr('Time of day'), tr('Timer minutes by starting hour'), chart(hours(sessions), { width: width(w), title: tr('Time of day') }), w ? 'wide' : '')] : []);
-  return `<div style="--c:${h.color}" class="onehabit"><p class="lead"><span class="emoji">${esc(h.icon)}</span> <b>${esc(h.name)}</b> <span class="muted">${esc(planText(h))}</span></p>
+  return `<div style="--hc:${h.color}" class="onehabit"><p class="lead"><span class="emoji">${esc(h.icon)}</span> <b>${esc(h.name)}</b> <span class="muted">${esc(planText(h))}</span></p>
   <div class="kpis">${kpi(tr('Success rate'), pct(r), delta(r, before) || (isGoal ? tr('vs plan') : ''))}${kpi(tr('Current streak'), span(s), tr`record: ${s.best} ${plural(s.best, ...PERIODS[s.kind])}`)}
     ${check || isGoal ? '' : kpi(tr('Days with goal'), num(doneDays), tr`${vals.length} ${plural(vals.length, 'day', 'days')} with an entry`)}
     ${check ? kpi(tr('Completions'), num(doneDays), RANGES[range].toLowerCase()) : kpi(tr('Total|amount'), esc(amount(h, total)), RANGES[range].toLowerCase())}

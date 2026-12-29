@@ -21,7 +21,7 @@ const chosen = new Set();
 
 export function templatesView() {
   return `<div class="welcome"><h1>${tr('Where do you want to start?')}</h1><p class="muted">${tr('Pick ready-made habits or create your own. You can change goals and colors later.')}</p>
-    <div class="chips">${TEMPLATES.map((t, i) => `<button class="chip" data-act="template" data-i="${i}" aria-pressed="${chosen.has(i)}" style="--c:${t.color}"><span class="emoji">${t.icon}</span>${t.name}</button>`).join('')}</div>
+    <div class="chips">${TEMPLATES.map((t, i) => `<button class="chip" data-act="template" data-i="${i}" aria-pressed="${chosen.has(i)}" style="--hc:${t.color}"><span class="emoji">${t.icon}</span>${t.name}</button>`).join('')}</div>
     <div class="actions"><button class="btn primary" data-act="templates-add" ${chosen.size ? '' : 'disabled'}>${tr`Add selected${chosen.size ? ` (${chosen.size})` : ''}`}</button><button class="btn" data-act="new">${tr('Custom habit')}</button></div></div>`;
 }
 
@@ -40,7 +40,7 @@ export function openEditor(h) {
     <label>${tr('Name')}<input name="name" maxlength="80" required value="${esc(v.name)}" ${h ? '' : 'autofocus'}></label>
     <fieldset><legend>${tr('Icon')}</legend><div class="icons">${ICONS.map(i => `<button type="button" data-act="icon" data-i="${i}" aria-label="${tr`Icon ${i}`}">${i}</button>`).join('')}</div>
       <label class="inline">${tr('Another emoji')}<input name="icon" maxlength="16" required value="${esc(v.icon)}"></label></fieldset>
-    <fieldset><legend>${tr('Color')}</legend><div class="colors">${Object.entries(COLORS).map(([c, n]) => `<label style="--c:${c}"><input type="radio" name="color" value="${c}" aria-label="${n}" ${c === v.color ? 'checked' : ''}></label>`).join('')}</div></fieldset>
+    <fieldset><legend>${tr('Color')}</legend><div class="colors">${Object.entries(COLORS).map(([c, n]) => `<label style="--hc:${c}"><input type="radio" name="color" value="${c}" aria-label="${n}" ${c === v.color ? 'checked' : ''}></label>`).join('')}</div></fieldset>
     ${h ? '' : `<fieldset><legend>${tr('What are you tracking?')}</legend>${seg('type', { check: tr('Done / not done'), count: tr('Amount'), time: tr('Time (timer)'), bad: tr('Bad habit'), run: tr('Long timer') }, v.type).replace('seg', 'seg wrap')}<p class="hint" id="type-hint"></p></fieldset>`}
     <fieldset data-if="run"><legend>${tr('Number of runs')}</legend>${seg('better', { less: tr('Fewer is better'), more: tr('More is better') }, v.more ? 'more' : 'less').replace('seg', 'seg wrap')}<p class="hint" id="better-hint"></p></fieldset>
     <fieldset data-if="plan"><legend>${tr('How often?')}</legend>${h && yearly ? tr('<p class="muted">Yearly goal</p><input type="hidden" name="freq" value="yearly">')

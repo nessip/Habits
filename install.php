@@ -97,6 +97,7 @@ $h = static fn(?string $s) => htmlspecialchars((string)$s, ENT_QUOTES);
 <meta name="robots" content="noindex">
 <title><?= tr('Installation') ?> · Habits</title>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
 <main class="auth">

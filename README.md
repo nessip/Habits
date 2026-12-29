@@ -98,4 +98,4 @@ Idea, direction and everyday testing: [nessip](https://github.com/nessip). Most 
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The bundled Chakra Petch font is under the [SIL Open Font License](fonts/OFL.txt).

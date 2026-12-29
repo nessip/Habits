@@ -344,7 +344,7 @@ export function linkCard(habits, t, one = null) {
   return card(tr('Connections'), tr('Differences that are hard to call a coincidence. They show what goes together, not what causes what.'), `<ul class="links">${found.map(l => {
     const top = Math.max(l.m1, l.m0), name = `${esc(l.a.h.icon)} ${esc(l.a.h.name)}`;
     const row = (label, v, n) => `<div><small>${label} (${days(n)})</small>${bar(top ? v / top : 0)}<b>${val(l, v)}</b></div>`;
-    return `<li style="--c:${l.b.h.color}"><p><b class="white">${esc(l.b.h.icon)} ${esc(l.b.h.name)}</b> ${l.b.bad ? tr('per day') : tr('done|rate')}</p>${row(tr`days with: ${name}`, l.m1, l.yes)}${row(tr`days without: ${name}`, l.m0, l.no)}</li>`;
+    return `<li style="--hc:${l.b.h.color}"><p><b class="white">${esc(l.b.h.icon)} ${esc(l.b.h.name)}</b> ${l.b.bad ? tr('per day') : tr('done|rate')}</p>${row(tr`days with: ${name}`, l.m1, l.yes)}${row(tr`days without: ${name}`, l.m0, l.no)}</li>`;
   }).join('')}</ul>`, 'wide');
 }
 
@@ -359,7 +359,7 @@ export function mosaic(habits, t) {
   };
   return card(tr('Mosaic'), tr`The last ${days(n)}, habit by habit. The stronger the color, the closer to the goal, and for bad habits: the more there was.`, `<div class="mosaic" style="--n:${n}">${list.map(h => {
     const f = facts(h, t); f.top = Math.max(1e-9, ...cols.map(f.value));
-    return `<a href="#statistics/${h.id}"><span class="emoji">${esc(h.icon)}</span><span class="name">${esc(h.name)}</span></a><div style="--c:${h.color}">${cols.map(d => cell(f, d)).join('')}</div>`;
+    return `<a href="#statistics/${h.id}"><span class="emoji">${esc(h.icon)}</span><span class="name">${esc(h.name)}</span></a><div style="--hc:${h.color}">${cols.map(d => cell(f, d)).join('')}</div>`;
   }).join('')}</div><p class="keys spread"><span>${date(cols[0])}</span><span>${date(t)}</span></p>`, 'wide');
 }
 

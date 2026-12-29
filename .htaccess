@@ -3,7 +3,7 @@ DirectoryIndex index.html
 <IfModule mod_rewrite.c>
   RewriteEngine On
   # no file listings in folders (Options -Indexes causes error 500 on some hosts)
-  RewriteRule ^(css|js|img|docs)/?$ - [F]
+  RewriteRule ^(css|js|img|fonts|docs)/?$ - [F]
   # .git and other hidden files and folders; .well-known is needed for SSL certificates
   RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
   # PWA and the service worker need HTTPS
@@ -26,6 +26,7 @@ DirectoryIndex index.html
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
   AddType text/javascript .js
+  AddType font/woff2 .woff2
 </IfModule>
 
 <IfModule mod_headers.c>

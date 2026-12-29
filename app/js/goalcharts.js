@@ -6,11 +6,12 @@ import { card, width } from './stats.js';
 import { goalBox } from './app.js';
 import { svg, text, line, dot, key, nearest, f1 } from './runcharts.js';
 import { axisFmt, days, dotted, facet, mean, range, round, show, small, stepOf } from './habitcharts.js';
+import { tr } from './i18n.js';
 
 const signed = (h, v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${show(h, Math.abs(v))}`;
 const percent = v => `${num(Math.abs(v) * 100, Math.abs(v) < .1 ? 1 : 0)}%`;
 /** Zmiana względem poprzedniej wartości: ▲ 12%. */
-const change = (now, before) => { const d = before > 0 ? Math.round((now / before - 1) * 100) : null; return d == null ? '–' : d ? `${d > 0 ? '▲ +' : '▼ −'}${num(Math.abs(d))}%` : 'bez zmian'; };
+const change = (now, before) => { const d = before > 0 ? Math.round((now / before - 1) * 100) : null; return d == null ? '–' : d ? `${d > 0 ? '▲ +' : '▼ −'}${num(Math.abs(d))}%` : tr('bez zmian'); };
 
 /** Lata, w których nawyk miał cel roczny, od najstarszego. */
 export function goalYears(h, t) {
@@ -46,14 +47,14 @@ function numbers(f) {
   const { h, g, day, len } = f, plan = L.fairPlan(g, f.live), diff = Math.round(g.total - plan), per = g.target / len, left = g.end - day, out = [];
   if (g.done) {
     const early = g.end - 1 - f.reached;
-    out.push(facet('Dzień celu', date(f.reached), early ? `${days(early)} przed końcem roku` : 'w ostatnim dniu roku'));
+    out.push(facet(tr('Dzień celu'), date(f.reached), early ? tr`${days(early)} przed końcem roku` : tr('w ostatnim dniu roku')));
   } else {
-    out.push(facet(diff >= 0 ? 'Zapas' : 'Strata do planu', diff ? esc(signed(h, diff)) : 'równo z planem', diff && plan ? `${percent(diff / plan)} ${diff > 0 ? 'powyżej' : 'poniżej'} planu` : ''));
+    out.push(facet(diff >= 0 ? tr('Zapas') : tr('Strata do planu'), diff ? esc(signed(h, diff)) : tr('równo z planem'), diff && plan ? tr`${percent(diff / plan)} ${diff > 0 ? tr('powyżej') : tr('poniżej')} planu` : ''));
     const d = Math.floor(Math.abs(diff) / per);
-    if (diff) out.push(facet(diff >= 0 ? 'Do przodu' : 'Do nadrobienia', d ? days(d) : 'mniej niż dzień', 'przeliczone na dni planu'));
-    if (f.live) out.push(facet('Trzeba dziennie', esc(show(h, round((g.target - g.total) / left))), `na starcie: ${esc(show(h, round(per)))}`));
+    if (diff) out.push(facet(diff >= 0 ? tr('Do przodu') : tr('Do nadrobienia'), d ? days(d) : tr('mniej niż dzień'), tr('przeliczone na dni planu')));
+    if (f.live) out.push(facet(tr('Trzeba dziennie'), esc(show(h, round((g.target - g.total) / left))), tr`na starcie: ${esc(show(h, round(per)))}`));
   }
-  if (f.live && f.list.length > 7 && left > 1) out.push(facet('Prognoza na koniec roku', esc(show(h, Math.round(g.total + pace(f, 30) * (left - 1)))), 'według ostatnich 30 dni'));
+  if (f.live && f.list.length > 7 && left > 1) out.push(facet(tr('Prognoza na koniec roku'), esc(show(h, Math.round(g.total + pace(f, 30) * (left - 1)))), tr('według ostatnich 30 dni')));
   return `<ul class="facets goalfacts">${out.join('')}</ul>`;
 }
 
@@ -90,12 +91,12 @@ function road(f, before) {
   pickers.set('road', px => {
     if (px < left || px > W - right + 8) return null;
     const n = Math.min(g.end - 1, Math.max(g.first, Math.ceil(g.first + (px - left) / (W - left - right) * f.len) - 1)), mine = n <= day, guess = g.total + speed * (n - day);
-    if (!mine && !show30) return { x: x(n + 1), y: y(f.plan(n)), d: dot(x(n + 1), y(f.plan(n)), 5), tip: `${longDate(n)}\nplan: ${show(h, Math.round(f.plan(n)))}` };
+    if (!mine && !show30) return { x: x(n + 1), y: y(f.plan(n)), d: dot(x(n + 1), y(f.plan(n)), 5), tip: tr`${longDate(n)}\nplan: ${show(h, Math.round(f.plan(n)))}` };
     const v = mine ? f.at(n) : guess, q = steps.find(q => q.n === n);
-    return { x: x(n + 1), y: y(v), d: dot(x(n + 1), y(v), 5), tip: `${longDate(n)}\n${mine ? 'razem' : 'prognoza'}: ${show(h, Math.round(v))}\nplan: ${show(h, Math.round(f.plan(n)))}${shift ? `\n${before.y}: ${show(h, Math.round(old(n)))}` : ''}${q ? `\n${q.p * 100}% celu` : ''}` };
+    return { x: x(n + 1), y: y(v), d: dot(x(n + 1), y(v), 5), tip: tr`${longDate(n)}\n${mine ? tr('razem') : tr('prognoza')}: ${show(h, Math.round(v))}\nplan: ${show(h, Math.round(f.plan(n)))}${shift ? `\n${before.y}: ${show(h, Math.round(old(n)))}` : ''}${q ? tr`\n${q.p * 100}% celu` : ''}` };
   });
-  return card('Droga do celu', steps.length ? 'Białe kółka to dni, w których padła kolejna ćwiartka celu' : 'Suma od początku na tle planu, czyli celu rozłożonego równo na każdy dzień', svg('road', W, H, 'Suma narastająco, plan i prognoza', s)
-    + `<p class="keys">${key('k-own', 'razem')}${key('k-dash', 'plan')}${show30 ? key('k-guess', 'prognoza z ostatnich 30 dni') : ''}${shift ? key('k-ghost', before.y) : ''}</p>`, 'wide');
+  return card(tr('Droga do celu'), steps.length ? tr('Białe kółka to dni, w których padła kolejna ćwiartka celu') : tr('Suma od początku na tle planu, czyli celu rozłożonego równo na każdy dzień'), svg('road', W, H, tr('Suma narastająco, plan i prognoza'), s)
+    + `<p class="keys">${key('k-own', tr('razem'))}${key('k-dash', 'plan')}${show30 ? key('k-guess', tr('prognoza z ostatnich 30 dni')) : ''}${shift ? key('k-ghost', before.y) : ''}</p>`, 'wide');
 }
 
 /** Ile ponad planem albo pod nim, dzień po dniu. */
@@ -115,10 +116,10 @@ function spare(f) {
   pickers.set('spare', px => {
     if (px < left) return null;
     const i = Math.max(0, Math.min(v.length - 1, Math.ceil((px - left) / (W - left - right) * v.length) - 1)), n = f.list[i];
-    return { x: x(n + 1), y: y(v[i]), d: dot(x(n + 1), y(v[i]), 5), tip: `${longDate(n)}\n${signed(h, Math.round(v[i]))} (${v[i] < 0 ? '−' : '+'}${percent(v[i] / f.plan(n))})\ntego dnia: ${show(h, round(f.value(n)))}` };
+    return { x: x(n + 1), y: y(v[i]), d: dot(x(n + 1), y(v[i]), 5), tip: tr`${longDate(n)}\n${signed(h, Math.round(v[i]))} (${v[i] < 0 ? '−' : '+'}${percent(v[i] / f.plan(n))})\ntego dnia: ${show(h, round(f.value(n)))}` };
   });
   const up = v.filter(q => q >= 0).length, top1 = v.indexOf(Math.max(...v));
-  return card('Zapas względem planu', `Nad kreską jest zapas, pod kreską strata. Powyżej planu: <b class="white">${num(up)} z ${num(v.length)} dni</b>${v[top1] >= 1 ? `, największy zapas ${esc(show(h, Math.round(v[top1])))} dnia ${date(f.list[top1])}` : ''}.`, svg('spare', W, H, 'Różnica między wynikiem a planem', s), 'wide');
+  return card(tr('Zapas względem planu'), tr`Nad kreską jest zapas, pod kreską strata. Powyżej planu: <b class="white">${num(up)} z ${num(v.length)} dni</b>${v[top1] >= 1 ? tr`, największy zapas ${esc(show(h, Math.round(v[top1])))} dnia ${date(f.list[top1])}` : ''}.`, svg('spare', W, H, tr('Różnica między wynikiem a planem'), s), 'wide');
 }
 
 /** Miesiące jako taśmy złożone z dni; kreska to wymóg. */
@@ -140,7 +141,7 @@ function monthTape(f) {
       const v = value(n), xa = x(sum), w = Math.max(.6, x(sum + v) - xa - 1), d = `M${xa.toFixed(2)} ${y}h${w.toFixed(2)}v${tall}h${(-w).toFixed(2)}z`;
       sum += v;
       paths[marks.filter(k => v >= k).length] += d;
-      cells.push({ i, a: xa, b: x(sum), y, d, tip: `${longDate(n)}\n${show(h, round(v))}\nod początku miesiąca: ${show(h, round(sum))}` });
+      cells.push({ i, a: xa, b: x(sum), y, d, tip: tr`${longDate(n)}\n${show(h, round(v))}\nod początku miesiąca: ${show(h, round(sum))}` });
     }
     s += text(W, y + tall / 2 + 4, h.type === 'time' ? axisFmt(h, 300)(m.sum) : num(m.sum), 'end', on ? 'axis strong' : 'axis');
   });
@@ -148,13 +149,13 @@ function monthTape(f) {
   pickers.set('goaltape', (px, py) => {
     const i = Math.floor(py / row), m = months[i], c = cells.find(c => c.i === i && px >= c.a && px <= c.b);
     if (c) return { x: (c.a + c.b) / 2, y: c.y, d: c.d, tip: c.tip };
-    return m && Math.abs(px - x(m.need)) < 14 ? { x: x(m.need), y: i * row + 2, d: '', tip: `${MONTHS_LONG[m.m]}\n${m.ahead ? 'przewidywany wymóg' : 'wymóg'}: ${show(h, Math.ceil(m.need - 1e-6))}` } : null;
+    return m && Math.abs(px - x(m.need)) < 14 ? { x: x(m.need), y: i * row + 2, d: '', tip: `${MONTHS_LONG[m.m]}\n${m.ahead ? tr('przewidywany wymóg') : tr('wymóg')}: ${show(h, Math.ceil(m.need - 1e-6))}` } : null;
   });
   let half = 0, k = 0;
   for (const v of [...all].reverse()) { if (half >= f.g.total / 2) break; half += v; k++; }
-  const names = [`poniżej ${num(marks[0] ?? 0)}`, ...marks.map(v => `od ${num(v)}`)], u = h.type === 'time' ? 'min' : h.unit;
-  return card('Taśma miesięcy', `Każdy odcinek to jeden dzień: im szerszy i jaśniejszy, tym więcej. Kreska to wymóg miesiąca.${all.length >= 10 ? ` Połowę wyniku ${k === 1 ? 'zrobił' : plural(k, 'zrobił', 'zrobiły', 'zrobiło')} <b class="white">${num(k)} ${plural(k, 'najlepszy dzień', 'najlepsze dni', 'najlepszych dni')}</b> z ${num(all.length)}.` : ''}`,
-    svg('goaltape', W, H, 'Dni każdego miesiąca na tle wymogu', s) + (marks.length ? `<p class="keys">${names.map((n, i) => key(`l${i}`, esc(`${n} ${u}`))).join('')}</p>` : ''), 'wide');
+  const names = [tr`poniżej ${num(marks[0] ?? 0)}`, ...marks.map(v => tr`od ${num(v)}`)], u = h.type === 'time' ? 'min' : h.unit;
+  return card(tr('Taśma miesięcy'), tr`Każdy odcinek to jeden dzień: im szerszy i jaśniejszy, tym więcej. Kreska to wymóg miesiąca.${all.length >= 10 ? ` ${tr`Połowę wyniku ${k === 1 ? 'zrobił' : plural(k, 'zrobił', 'zrobiły', 'zrobiło')} <b class="white">${num(k)} ${plural(k, 'najlepszy dzień', 'najlepsze dni', 'najlepszych dni')}</b> z ${num(all.length)}.`}` : ''}`,
+    svg('goaltape', W, H, tr('Dni każdego miesiąca na tle wymogu'), s) + (marks.length ? `<p class="keys">${names.map((n, i) => key(`l${i}`, esc(`${n} ${u}`))).join('')}</p>` : ''), 'wide');
 }
 
 /** Tabela miesiąc do miesiąca; zmiana liczona ze średniej dziennej, więc niepełny miesiąc też da się porównać. */
@@ -164,11 +165,11 @@ function monthTable(f) {
   const val = v => esc(show(h, round(v)));
   const rows = list.map((m, i) => {
     const gap = m.sum - m.need, late = m.running && f.live && gap < 0;
-    return `<tr><td>${MONTHS_LONG[m.m]}${m.running && f.live ? ' <small class="muted">w toku</small>' : ''}</td><td><b>${val(m.sum)}</b></td><td>${esc(show(h, Math.ceil(m.need - 1e-6)))}</td><td class="${m.done ? 'good' : late ? '' : 'poor'}">${esc(signed(h, m.done ? Math.floor(gap + 1e-6) : -Math.ceil(-gap - 1e-6)))}</td><td>${val(m.daily)}</td><td>${i ? change(m.daily, list[i - 1].daily) : '–'}</td><td>${m.active.length} z ${m.b - m.a + 1}</td><td>${m.top == null ? '–' : `${val(f.value(m.top))} <small class="muted">${date(m.top).slice(5)}</small>`}</td><td>${esc(signed(h, Math.round(m.spare)))}</td></tr>`;
+    return `<tr><td>${MONTHS_LONG[m.m]}${m.running && f.live ? tr(' <small class="muted">w toku</small>') : ''}</td><td><b>${val(m.sum)}</b></td><td>${esc(show(h, Math.ceil(m.need - 1e-6)))}</td><td class="${m.done ? 'good' : late ? '' : 'poor'}">${esc(signed(h, m.done ? Math.floor(gap + 1e-6) : -Math.ceil(-gap - 1e-6)))}</td><td>${val(m.daily)}</td><td>${i ? change(m.daily, list[i - 1].daily) : '–'}</td><td>${tr`${m.active.length} z ${m.b - m.a + 1}`}</td><td>${m.top == null ? '–' : `${val(f.value(m.top))} <small class="muted">${date(m.top).slice(5)}</small>`}</td><td>${esc(signed(h, Math.round(m.spare)))}</td></tr>`;
   }).reverse();
   const full = list.filter(m => !(m.running && f.live)), top = full.reduce((a, m) => !a || m.daily > a.daily ? m : a, null);
-  return card('Miesiąc do miesiąca', `Zmiana porównuje średnią dzienną z poprzednim miesiącem.${top && full.length > 1 && top.sum ? ` Najmocniejszy miesiąc: <b class="white">${MONTHS_LONG[top.m]}</b>, ${dotted(`${val(top.daily)} dziennie`)}` : ''}`,
-    `<div class="scroll"><table><thead><tr><th>Miesiąc</th><th>Zrobione</th><th>Wymóg</th><th>Różnica</th><th>Dziennie</th><th>Zmiana</th><th>Aktywne dni</th><th>Najlepszy dzień</th><th>Zapas roku</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`, 'wide');
+  return card(tr('Miesiąc do miesiąca'), tr`Zmiana porównuje średnią dzienną z poprzednim miesiącem.${top && full.length > 1 && top.sum ? ` ${tr`Najmocniejszy miesiąc: <b class="white">${MONTHS_LONG[top.m]}</b>, ${dotted(tr`${val(top.daily)} dziennie`)}`}` : ''}`,
+    `<div class="scroll"><table><thead><tr><th>${tr('Miesiąc')}</th><th>${tr('Zrobione')}</th><th>${tr('Wymóg')}</th><th>${tr('Różnica')}</th><th>${tr('Dziennie')}</th><th>${tr('Zmiana')}</th><th>${tr('Aktywne dni')}</th><th>${tr('Najlepszy dzień')}</th><th>${tr('Zapas roku')}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`, 'wide');
 }
 
 /** Każdy wpis z godziną jako kropka oraz schodki kolejnych rekordów. */
@@ -183,12 +184,12 @@ function entrySky(f) {
   f.list.forEach((n, i) => { if ((f.list.length - 1 - i) % every === 0) s += text(Math.max(left + 32, Math.min(W - 36, left + (W - left - right) * (i + .5) / f.list.length)), H - 6, date(n)); });
   const points = rows.map(r => {
     const p = { x: Math.min(W - right, x(r)), y: y(r.amount), tip: `${show(h, round(r.amount))}\n${moment(r.at)}` };
-    if (r.amount > best) { path += path ? `H${f1(p.x)}V${f1(p.y)}` : `M${f1(p.x)} ${f1(p.y)}`; rings += dot(p.x, p.y, 4.5); p.tip += '\nrekord w tamtej chwili'; best = r.amount; last = p; }
+    if (r.amount > best) { path += path ? `H${f1(p.x)}V${f1(p.y)}` : `M${f1(p.x)} ${f1(p.y)}`; rings += dot(p.x, p.y, 4.5); p.tip += tr('\nrekord w tamtej chwili'); best = r.amount; last = p; }
     return p;
   });
-  s += `<path class="stars" d="${points.map(p => `M${f1(p.x)} ${f1(p.y)}h0`).join('')}"/><path class="steps" d="${path}H${W - right}"/><path class="rings" d="${rings}"/>` + text(Math.min(Math.max(last.x, left + 70), W - right - 70), last.y - 12, `Rekord: ${show(h, round(best))}`, 'middle', 'reflabel');
+  s += `<path class="stars" d="${points.map(p => `M${f1(p.x)} ${f1(p.y)}h0`).join('')}"/><path class="steps" d="${path}H${W - right}"/><path class="rings" d="${rings}"/>` + text(Math.min(Math.max(last.x, left + 70), W - right - 70), last.y - 12, tr`Rekord: ${show(h, round(best))}`, 'middle', 'reflabel');
   pickers.set('goalsky', nearest(points));
-  return card('Niebo wpisów', `Każda kropka to jeden wpis: im wyżej, tym więcej naraz. ${num(rows.length)} ${plural(rows.length, 'wpis', 'wpisy', 'wpisów')}, średnio ${dotted(esc(show(h, round(mean(rows.map(r => r.amount))))))}`, svg('goalsky', W, H, 'Wpisy według daty i wielkości', s) + `<p class="keys">${key('k-dot', 'wpis')}${key('k-line', 'rekord w danym czasie')}</p>`, 'wide');
+  return card(tr('Niebo wpisów'), tr`Każda kropka to jeden wpis: im wyżej, tym więcej naraz. ${num(rows.length)} ${plural(rows.length, 'wpis', 'wpisy', 'wpisów')}, średnio ${dotted(esc(show(h, round(mean(rows.map(r => r.amount))))))}`, svg('goalsky', W, H, tr('Wpisy według daty i wielkości'), s) + `<p class="keys">${key('k-dot', tr('wpis'))}${key('k-line', tr('rekord w danym czasie'))}</p>`, 'wide');
 }
 
 /** Co wyjdzie na koniec roku przy różnych średnich dziennych. */
@@ -196,11 +197,11 @@ function scenarios(f) {
   const { h, g, day } = f, left = g.end - 1 - day;
   if (!f.live || left < 7 || f.list.length < 15) return '';
   const full = f.months.filter(m => !m.ahead && !m.running), top = full.reduce((a, m) => !a || m.daily > a.daily ? m : a, null);
-  const list = [['Jak ostatnie 7 dni', pace(f, 7)], ...(f.list.length > 31 ? [['Jak ostatnie 30 dni', pace(f, 30)]] : []), ['Jak średnio od startu', pace(f, 400)], ...(top && full.length > 1 ? [[`Jak najlepszy miesiąc (${MONTHS_LONG[top.m]})`, top.daily]] : [])];
+  const list = [[tr('Jak ostatnie 7 dni'), pace(f, 7)], ...(f.list.length > 31 ? [[tr('Jak ostatnie 30 dni'), pace(f, 30)]] : []), [tr('Jak średnio od startu'), pace(f, 400)], ...(top && full.length > 1 ? [[tr`Jak najlepszy miesiąc (${MONTHS_LONG[top.m]})`, top.daily]] : [])];
   const ends = list.map(([, v]) => g.total + v * left), peak = Math.max(g.target, ...ends);
-  return card('Co wyjdzie na koniec roku', `Gdyby każdy następny dzień wyglądał jak w wybranym okresie. Kreska to cel: ${dotted(esc(amount(h, g.target)))}`, `<ul class="links scen">${list.map(([name, v], i) => {
+  return card(tr('Co wyjdzie na koniec roku'), tr`Gdyby każdy następny dzień wyglądał jak w wybranym okresie. Kreska to cel: ${dotted(esc(amount(h, g.target)))}`, `<ul class="links scen">${list.map(([name, v], i) => {
     const when = g.done ? null : v > 0 ? day + Math.ceil((g.target - g.total) / v - 1e-6) : Infinity;
-    return `<li><div><small>${name}, ${esc(show(h, round(v)))} dziennie</small>${bar(ends[i] / peak, g.target / peak)}<b>${esc(show(h, Math.round(ends[i])))}</b><small>${g.done ? `${num(Math.round(ends[i] / g.target * 100))}% celu` : when < g.end ? `cel ${date(when)}` : `zabraknie ${esc(show(h, Math.ceil(g.target - ends[i])))}`}</small></div></li>`;
+    return `<li><div><small>${tr`${name}, ${esc(show(h, round(v)))} dziennie</small>${bar(ends[i] / peak, g.target / peak)}<b>${esc(show(h, Math.round(ends[i])))}</b><small>${g.done ? tr`${num(Math.round(ends[i] / g.target * 100))}% celu` : when < g.end ? tr`cel ${date(when)}` : tr`zabraknie ${esc(show(h, Math.ceil(g.target - ends[i])))}`}`}</small></div></li>`;
   }).join('')}</ul>`, 'wide');
 }
 
@@ -209,9 +210,9 @@ export function goalCards(h, t, chosen) {
   const years = goalYears(h, t);
   if (!years.length) return { top: '', more: '' };
   const y = years.includes(chosen) ? chosen : years.at(-1), f = yearFacts(h, y, t), before = years.includes(y - 1) ? yearFacts(h, y - 1, t) : null;
-  const pick = years.length < 2 ? '' : `<select data-act-change="goal-year" aria-label="Rok celu">${[...years].reverse().map(y => `<option ${y === f.y ? 'selected' : ''}>${y}</option>`).join('')}</select>`;
+  const pick = years.length < 2 ? '' : `<select data-act-change="goal-year" aria-label="${tr('Rok celu')}">${[...years].reverse().map(y => `<option ${y === f.y ? 'selected' : ''}>${y}</option>`).join('')}</select>`;
   return {
-    top: `<section class="card wide"><div class="cardhead"><h2>Cel ${f.y}</h2>${pick}</div>${goalBox(h, f.g, true)}${numbers(f)}</section>${road(f, before)}${spare(f)}${monthTape(f)}${monthTable(f)}`,
+    top: `<section class="card wide"><div class="cardhead"><h2>${tr`Cel ${f.y}`}</h2>${pick}</div>${goalBox(h, f.g, true)}${numbers(f)}</section>${road(f, before)}${spare(f)}${monthTape(f)}${monthTable(f)}`,
     more: entrySky(f) + scenarios(f),
   };
 }

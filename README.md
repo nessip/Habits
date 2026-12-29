@@ -2,22 +2,22 @@
 
 **Habits, timers and statistics on your own server.** One tap on your phone logs a glass of water, a timer tracks your reading, and the charts show whether it adds up to anything. Your data stays in your own database, not in someone else's cloud.
 
-![Main screen with habit tiles, daily score, ranking and calendar](docs/komputer.png)
+![Main screen with habit tiles, daily score, ranking and calendar](docs/desktop.png)
 
-> The interface is currently in Polish. Where this guide mentions a button or a screen, the Polish label is given in quotes.
+The interface is available in **English and Polish**.
 
 ## Features
 
 - **Different kinds of habits.** Done or not done, an amount (glasses, kilometres, push-ups), or time with a timer that keeps counting after you close the app.
 - **Daily, weekly, monthly and yearly goals.** With a yearly goal, such as cycling 1000 km, you see what this month requires and whether you are ahead of the plan or behind it.
-- **Bad habits and abstinence timers.** When it last happened, how often it happens and how far you are from your record.
+- **Bad habits and long timers.** Track the time since your last cigarette or count the days without coffee: when it last happened, how often it happens and how far you are from your record.
 - **Statistics that grow with your history.** Streaks, records, a calendar heatmap, trends, year-over-year comparison and links between habits.
 - **Phone and desktop.** Installs as an app (PWA), works offline and sends your changes once the connection is back. On iPhone there is also a widget that runs in the free Scriptable app.
 - **Privacy.** A single password-protected account, login attempt limits, no third-party scripts and no tracking. You can download a full backup at any time.
 
-![Abstinence timer statistics: every run as a dot, with a line of successive records](docs/statystyki.png)
+![Long timer statistics: every run as a dot, with a line of successive records](docs/statistics.png)
 
-<img src="docs/telefon.png" alt="Main screen on a phone" width="300">
+<img src="docs/phone.png" alt="Main screen on a phone" width="300">
 
 The screenshots show made-up data.
 
@@ -33,7 +33,7 @@ It is plain PHP and vanilla JavaScript. There is no Composer, npm, Docker or bui
 
 1. Create an empty database in your hosting panel and enable an SSL certificate for the domain.
 2. Upload the **contents** of the `app` folder to the domain's directory, including the hidden `.htaccess` files (there is one in `lib/` too). If your host put its own `index.php` or `index.html` there, delete it.
-3. Open the site right away. The installer asks for a code, which it has just saved on the server in `lib/kod-instalacji.php`. Copy the text after `//`, enter your database details and choose a password for the app. The installer creates the tables and then locks itself.
+3. Open the site right away. The installer uses your browser's language (Polish or English) and has a switch at the top. It asks for a code, which it has just saved on the server in `lib/kod-instalacji.php`. Copy the text after `//`, enter your database details and choose a password for the app. The installer creates the tables and then locks itself.
 4. Check that `https://your-domain/lib/schema.sql` returns a 403 error. If you can see the file, your server ignores `.htaccess` (plain nginx does, for example), and you need to block `lib/` and `config.php` in the server configuration.
 
 ## Updating
@@ -42,20 +42,26 @@ Upload the new files over the old ones and leave `config.php` in place. The data
 
 ## Adding it to your phone or computer
 
-- **Android, and Chrome or Edge on a computer:** open Settings („Ustawienia”) and press „Zainstaluj”.
+- **Android, and Chrome or Edge on a computer:** open Settings and press **Install**.
 - **iPhone:** in Safari, tap Share and then Add to Home Screen.
 
 ### iPhone widget
 
-Settings („Ustawienia”) → „Ustaw widget” walks you through it. You need iOS 17 or newer and the free [Scriptable](https://apps.apple.com/app/id1405459188) app. The widget's + button adds an entry without opening the app.
+**Settings → Set up widget** walks you through it. You need iOS 17 or newer and the free [Scriptable](https://apps.apple.com/app/id1405459188) app. The widget's + button adds an entry without opening the app.
 
 - In the widget's Parameter field, type a habit name, or several separated by commas.
 - iOS decides when a widget refreshes, usually every quarter of an hour or less often. Tapping + refreshes it at once.
 - The script contains a key that can only read today's status and add entries. Don't share it. Changing your password, logging out other devices or turning the widget off disables the key.
 
+## Language
+
+Switch between English and Polish in Settings. The choice applies to all your devices. Habit names and units stay as you typed them.
+
+The translations are in `app/js/en.js` and `app/lib/en.php`, keyed by the original Polish text.
+
 ## Backup and password
 
-- **Backup:** Settings → „Pobierz kopię” downloads a JSON file with everything, which you can load again later. CSV export is there too.
+- **Backup:** **Settings → Download backup** saves a JSON file with everything, which you can load again later. CSV export is there too.
 - **Forgotten password:** add the line `'reset_password' => 'new password',` to `config.php`, log in with it and remove the line. All devices are logged out, and each reset password works only once.
 - **Sessions** end after 90 days without use, and after a year at most.
 - **Failed logins:** after 8 wrong passwords, login is blocked for 15 minutes. A device you have used before has its own limit, so strangers can't lock you out of it.
@@ -67,7 +73,7 @@ Settings („Ustawienia”) → „Ustaw widget” walks you through it. You nee
 - A skipped day doesn't break a streak.
 - For a yearly goal, whatever is missing is spread evenly over the remaining months. Get ahead and later months ask for less, fall behind and they ask for more.
 - Changing a goal applies from today, unless you choose to apply it to the whole history.
-- Bad habits and abstinence timers don't count towards the daily score. Bad habits are hidden from the main screen by default.
+- Bad habits and long timers don't count towards the daily score. Bad habits are hidden from the main screen by default.
 - Charts appear once there is enough data for them. A habit's statistics show which ones are coming next, and when.
 
 ## Project structure
@@ -82,6 +88,7 @@ Settings („Ustawienia”) → „Ustaw widget” walks you through it. You nee
 | `app/js/app.js`, `editor.js`, `stats.js`, `track.js`, `visits.js` | Screens |
 | `app/js/*charts.js` | Charts |
 | `app/js/widget.js` | iPhone widget script |
+| `app/js/i18n.js`, `en.js`, `app/lib/lang.php`, `en.php` | Language selection and English texts |
 | `app/sw.php` | Service worker |
 
 Comments in the code are in Polish.

@@ -1,15 +1,16 @@
 // Wspólne klocki: formatowanie, ikony, DOM, wykresy.
 import { ds, weekday } from './logic.js';
+import { tr, LANG, LOCALE } from './i18n.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
-// ---------- liczby i daty po polsku ----------
+// ---------- liczby i daty ----------
 
-export const num = (v, digits = 2) => new Intl.NumberFormat('pl-PL', { maximumFractionDigits: digits }).format(v);
+export const num = (v, digits = 2) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: digits }).format(v);
 export const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
-/** plural(3, 'dzień', 'dni', 'dni') */
-export const plural = (n, one, few, many) => n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? few : many;
+/** plural(3, 'dzień', 'dni', 'dni'); tłumaczy samo, a po angielsku używa tylko pierwszej i ostatniej formy. */
+export const plural = (n, one, few, many) => LANG === 'en' ? tr(n === 1 ? one : many) : n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? few : many;
 
 export function minutes(v) {
   v = Math.floor(v + 0.01);
@@ -42,10 +43,10 @@ export const date = n => ds(n).replaceAll('-', '/');
 export const moment = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16).replaceAll('-', '/').replace('T', ' ');
 export const time = ms => moment(ms).slice(11);
 export const longDate = n => `${DAYS_LONG[weekday(n)]}, ${date(n)}`;
-export const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
-export const DAYS_LONG = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
-export const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
-export const MONTHS_LONG = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+export const DAYS = [tr('Pn'), tr('Wt'), tr('Śr'), tr('Cz'), tr('Pt'), tr('So'), tr('Nd')];
+export const DAYS_LONG = [tr('poniedziałek'), tr('wtorek'), tr('środa'), tr('czwartek'), tr('piątek'), tr('sobota'), tr('niedziela')];
+export const MONTHS = [tr('sty'), tr('lut'), tr('mar'), tr('kwi'), tr('maj'), tr('cze'), tr('lip'), tr('sie'), tr('wrz'), tr('paź'), tr('lis'), tr('gru')];
+export const MONTHS_LONG = [tr('styczeń'), tr('luty'), tr('marzec'), tr('kwiecień'), tr('maj'), tr('czerwiec'), tr('lipiec'), tr('sierpień'), tr('wrzesień'), tr('październik'), tr('listopad'), tr('grudzień')];
 
 // ---------- ikony ----------
 
@@ -112,7 +113,7 @@ export function placeToast() {
 }
 export function toast(text, undo) {
   const t = toastEl;
-  t.innerHTML = `<span>${esc(text)}</span>${undo ? '<button type="button">Cofnij</button>' : ''}`;
+  t.innerHTML = `<span>${esc(text)}</span>${undo ? tr('<button type="button">Cofnij</button>') : ''}`;
   if (undo) t.querySelector('button').onclick = () => { t.hidden = true; undo(); };
   t.hidden = false;
   placeToast();

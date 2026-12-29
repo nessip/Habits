@@ -1,5 +1,6 @@
 // Stan aplikacji: kopia lokalna + kolejka zmian. Działa offline, zmiany wysyła przy pierwszej okazji.
 import { dn } from './logic.js';
+import { tr, LANG } from './i18n.js';
 
 const DATA = 'habits.data', OP = 'habits.op.', OLD_QUEUE = 'habits.queue';
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -144,11 +145,11 @@ export async function api(action, body = {}) {
   try {
     const payload = JSON.stringify(body);
     const res = await fetch('api.php?a=' + action, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Habits': '1' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Habits': '1', 'X-Habits-Lang': LANG },
       body: payload, signal: ctrl.signal, credentials: 'same-origin', keepalive: payload.length < 60000,
     });
     const data = await res.json();
-    if (!res.ok) throw Object.assign(new Error(data.error || 'Błąd serwera.'), { need: data.need, status: res.status });
+    if (!res.ok) throw Object.assign(new Error(data.error || tr('Błąd serwera.')), { need: data.need, status: res.status });
     return data;
   } finally { clearTimeout(t); }
 }
@@ -226,7 +227,7 @@ export async function pushOnline(...ops) {
   try {
     let ok = await sync();
     if (ok && queue.some(o => ops.includes(o))) ok = await sync();
-    if (!ok) throw new Error(state.error || 'Brak połączenia. Spróbuj ponownie, gdy wróci internet.');
+    if (!ok) throw new Error(state.error || tr('Brak połączenia. Spróbuj ponownie, gdy wróci internet.'));
     if (errors.length) throw Object.assign(new Error(errors[0]), { rejected: true });
   } finally {
     onReject = prev;

@@ -2,7 +2,12 @@
 declare(strict_types=1);
 
 const TYPES = ['check', 'count', 'time', 'bad', 'run']; // bad = zły nawyk, run = licznik przerwy
-const DEFAULT_PREFS = ['day_start' => 0, 'sound' => true, 'wake' => true, 'notify' => false];
+const DEFAULT_PREFS = ['day_start' => 0, 'sound' => true, 'wake' => true, 'notify' => false, 'lang' => 'pl'];
+
+function prefs(): array
+{
+    return array_merge(DEFAULT_PREFS, json_decode((string)setting('prefs'), true) ?: []);
+}
 
 // ---------- walidacja ----------
 
@@ -18,7 +23,7 @@ function v_day($v): string
 function v_num($v, float $min, float $max, string $what): float
 {
     if ((!is_int($v) && !is_float($v)) || $v < $min || $v > $max) {
-        throw new AppError("Nieprawidłowa wartość pola: $what.");
+        throw new AppError('Nieprawidłowa wartość pola: {0}.', tr($what));
     }
     return (float)$v;
 }
@@ -26,7 +31,7 @@ function v_num($v, float $min, float $max, string $what): float
 function v_int($v, int $min, int $max, string $what): int
 {
     if (!is_int($v)) {
-        throw new AppError("Nieprawidłowa wartość pola: $what.");
+        throw new AppError('Nieprawidłowa wartość pola: {0}.', tr($what));
     }
     return (int)v_num($v, $min, $max, $what);
 }
@@ -35,7 +40,7 @@ function v_text($v, int $min, int $max, string $what): string
 {
     $v = is_string($v) ? trim($v) : '';
     if (!mb_check_encoding($v, 'UTF-8') || mb_strlen($v) < $min || mb_strlen($v) > $max) {
-        throw new AppError("Nieprawidłowa wartość pola: $what.");
+        throw new AppError('Nieprawidłowa wartość pola: {0}.', tr($what));
     }
     return $v;
 }
@@ -43,7 +48,7 @@ function v_text($v, int $min, int $max, string $what): string
 function v_enum($v, array $allowed, string $what): string
 {
     if (!in_array($v, $allowed, true)) {
-        throw new AppError("Nieprawidłowa wartość pola: $what.");
+        throw new AppError('Nieprawidłowa wartość pola: {0}.', tr($what));
     }
     return $v;
 }
@@ -361,6 +366,7 @@ function apply_op(array $op, int $rev): void
                 'sound'     => !empty($p['sound']),
                 'wake'      => !empty($p['wake']),
                 'notify'    => !empty($p['notify']),
+                'lang'      => v_enum($p['lang'] ?? prefs()['lang'], ['pl', 'en'], 'język'), // starszy kod w telefonie nie wysyła języka
             ]));
             break;
 
@@ -530,7 +536,7 @@ function snapshot(int $since): array
         'runs'     => $runs,
         'visits'   => $visits,
         'timer'    => $t ? ['h' => (int)$t['habit_id'], 'day' => $t['day'], 'started' => (int)$t['started']] : null,
-        'prefs'    => array_merge(DEFAULT_PREFS, json_decode((string)setting('prefs'), true) ?: []),
+        'prefs'    => prefs(),
     ];
 }
 
@@ -617,7 +623,8 @@ function csv_writer(): callable
 {
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF"); // polskie znaki w Excelu
-    return static fn(array $r) => fputcsv($out, $r, ';', '"', '');
+    // angielski Excel oczekuje przecinka między polami i kropki w liczbach, polski średnika i przecinka
+    return static fn(array $r) => fputcsv($out, $r, lang() === 'en' ? ',' : ';', '"', '');
 }
 
 /** Apostrof: arkusz nie potraktuje tekstu jako formuły. */
@@ -628,7 +635,8 @@ function csv_text(string $s): string
 
 function csv_num($n): string
 {
-    return str_replace('.', ',', (string)round((float)$n, 2));
+    $n = (string)round((float)$n, 2);
+    return lang() === 'en' ? $n : str_replace('.', ',', $n);
 }
 
 /** Złe nawyki, wpisy nawyków z ilością i pomiary z liczników, z godzinami w strefie czasowej przeglądarki. */
@@ -637,7 +645,7 @@ function export_events_csv(string $tz): void
     $zone = new DateTimeZone(in_array($tz, timezone_identifiers_list(), true) ? $tz : 'Europe/Warsaw');
     $time = static fn($ms) => $ms === null ? '' : (new DateTime('@' . intdiv((int)$ms, 1000)))->setTimezone($zone)->format('Y/m/d H:i');
     $row = csv_writer();
-    $row(['nawyk', 'początek', 'koniec', 'godziny', 'ilość', 'jednostka']);
+    $row(array_map('tr', ['nawyk', 'początek', 'koniec', 'godziny', 'ilość', 'jednostka']));
     foreach (q('SELECT e.*, h.name, h.unit FROM {events} e JOIN {habits} h ON h.id = e.habit_id WHERE e.amount > 0 ORDER BY h.position, e.at') as $e) {
         $row([csv_text($e['name']), $time($e['at']), '', '', csv_num($e['amount']), csv_text($e['unit'])]);
     }
@@ -649,7 +657,7 @@ function export_events_csv(string $tz): void
 function export_csv(): void
 {
     $row = csv_writer();
-    $row(['data', 'nawyk', 'wartość', 'jednostka', 'cel', 'zaliczone', 'pominięte']);
+    $row(array_map('tr', ['data', 'nawyk', 'wartość', 'jednostka', 'cel', 'zaliczone', 'pominięte']));
     $plans = [];
     foreach (q('SELECT * FROM {plans} ORDER BY valid_from') as $p) {
         $plans[$p['habit_id']][] = $p;
@@ -662,7 +670,7 @@ function export_csv(): void
             }
         }
         $yearly = $plan['freq'] === 'yearly';
-        $row([str_replace('-', '/', $e['day']), csv_text($e['name']), csv_num($e['value']), csv_text($e['unit']), csv_num($plan['target']) . ($yearly ? ' (rok)' : ''),
-              $yearly ? '' : ($e['value'] + 0.01 >= $plan['target'] ? 'tak' : 'nie'), $e['skipped'] ? 'tak' : 'nie']);
+        $row([str_replace('-', '/', $e['day']), csv_text($e['name']), csv_num($e['value']), csv_text($e['unit']), csv_num($plan['target']) . ($yearly ? tr(' (rok)') : ''),
+              $yearly ? '' : ($e['value'] + 0.01 >= $plan['target'] ? tr('tak') : tr('nie')), $e['skipped'] ? tr('tak') : tr('nie')]);
     }
 }

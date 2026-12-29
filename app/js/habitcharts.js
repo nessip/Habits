@@ -4,6 +4,7 @@ import * as L from './logic.js';
 import { esc, num, pct, plural, amount, chart, bar, date, longDate, duration, moment, time, pickers, DAYS, DAYS_LONG } from './ui.js';
 import { card, width } from './stats.js';
 import { f1, svg, text, line, dot, key, nearest, grid, stacked, edge, BAND_COLORS } from './runcharts.js';
+import { tr } from './i18n.js';
 
 const MIN = 60000, DAYMIN = 1440;
 export const days = n => `${num(n)} ${plural(n, 'dzień', 'dni', 'dni')}`;
@@ -72,12 +73,12 @@ function todayCurve(f, wide) {
   pickers.set('today', px => {
     if (px < left || px > W - right) return null;
     const m = DAYMIN * (px - left) / (W - left - right), i = Math.min(slots - 1, Math.round(m / STEP)), mine = now != null && m <= at;
-    return { x: px, y: y(mine ? own[i] : avg[i]), d: dot(px, y(mine ? own[i] : avg[i]), 5), tip: `do ${i === slots - 1 ? 'końca dnia' : clock(i * STEP)}\n${mine ? `dziś: ${show(f.h, round(own[i]))}\n` : ''}zwykle: ${show(f.h, round(avg[i]))}` };
+    return { x: px, y: y(mine ? own[i] : avg[i]), d: dot(px, y(mine ? own[i] : avg[i]), 5), tip: tr`do ${i === slots - 1 ? tr('końca dnia') : clock(i * STEP)}\n${mine ? tr`dziś: ${show(f.h, round(own[i]))}\n` : ''}zwykle: ${show(f.h, round(avg[i]))}` };
   });
   const diff = now == null ? 0 : now - usual, same = Math.abs(diff) < Math.max(.5, usual * .05);
-  const lead = now == null ? 'Zwykły dzień godzina po godzinie.' : `Dziś do ${clock(at)}: <b class="white">${esc(show(f.h, round(now)))}</b>, ${past.length === 1 && past[0] === f.t - 1 ? 'wczoraj' : 'zwykle'} o tej porze: ${dotted(`<b class="white">${esc(show(f.h, round(usual)))}</b>`)} ${same ? 'Idzie tak samo jak zwykle.' : `To ${esc(show(f.h, round(Math.abs(diff))))} ${diff > 0 ? 'więcej' : 'mniej'}.`}`;
-  return card('Dziś na tle zwykłego dnia', lead, svg('today', W, H, 'Suma narastająco w ciągu dnia', g)
-    + `<p class="keys">${now == null ? '' : key('k-own', 'dziś')}${key('k-dash', past.length === 1 ? (past[0] === f.t - 1 ? 'wczoraj' : date(past[0])) : `średnia z ${past.length} dni`)}${curves.length >= 5 ? key('k-band', 'połowa dni mieści się tutaj') : ''}</p>`, wide ? 'wide' : '');
+  const lead = now == null ? tr('Zwykły dzień godzina po godzinie.') : tr`Dziś do ${clock(at)}: <b class="white">${esc(show(f.h, round(now)))}</b>, ${past.length === 1 && past[0] === f.t - 1 ? tr('wczoraj') : tr('zwykle')} o tej porze: ${dotted(`<b class="white">${esc(show(f.h, round(usual)))}</b>`)} ${same ? tr('Idzie tak samo jak zwykle.') : tr`To ${esc(show(f.h, round(Math.abs(diff))))} ${diff > 0 ? tr('więcej') : tr('mniej')}.`}`;
+  return card(tr('Dziś na tle zwykłego dnia'), lead, svg('today', W, H, tr('Suma narastająco w ciągu dnia'), g)
+    + `<p class="keys">${now == null ? '' : key('k-own', tr('dziś'))}${key('k-dash', past.length === 1 ? (past[0] === f.t - 1 ? tr('wczoraj') : date(past[0])) : tr`średnia z ${past.length} dni`)}${curves.length >= 5 ? key('k-band', tr('połowa dni mieści się tutaj')) : ''}</p>`, wide ? 'wide' : '');
 }
 /** Krok osi ilości; długie czasy mają pełne godziny. */
 export const stepOf = (h, peak) => h.type === 'time' && peak >= 300 ? nice(Math.max(1, peak / 240)) * 60 : nice(peak / 4);
@@ -112,8 +113,8 @@ function dayAxis(f) {
   g += line(x(at), top, x(at), top + row, 'now');
   pickers.set('axis', nearest(points));
   const full = range(Math.max(f.from, f.t - 30), f.t - 1).filter(n => f.byDay.has(n)), avgOf = pick => clock(middle(full.map(n => minuteOf(pick(f.byDay.get(n)).at)))), one = full.every(n => f.byDay.get(n).length === 1);
-  return card('Oś doby', full.length > 1 ? one ? `Zwykle o <b class="white">${avgOf(l => l[0])}</b>. Po prawej suma dnia.` : `Zwykle pierwszy wpis o <b class="white">${avgOf(l => l[0])}</b>, ostatni o <b class="white">${avgOf(l => l.at(-1))}</b>. Po prawej suma dnia.` : 'Każda kropka to jeden wpis, po prawej suma dnia.',
-    svg('axis', W, H, 'Wpisy według dnia i godziny', g), 'wide');
+  return card(tr('Oś doby'), full.length > 1 ? one ? tr`Zwykle o <b class="white">${avgOf(l => l[0])}</b>. Po prawej suma dnia.` : tr`Zwykle pierwszy wpis o <b class="white">${avgOf(l => l[0])}</b>, ostatni o <b class="white">${avgOf(l => l.at(-1))}</b>. Po prawej suma dnia.` : tr('Każda kropka to jeden wpis, po prawej suma dnia.'),
+    svg('axis', W, H, tr('Wpisy według dnia i godziny'), g), 'wide');
 }
 
 function weekMap(f) {
@@ -122,8 +123,8 @@ function weekMap(f) {
   for (const r of f.timed) sums[L.weekday(r.day)][new Date(r.at).getHours()] += r.amount;
   const hours = range(0, 23).map(i => (i + startHour()) % 24), hh = x => String(x % 24).padStart(2, '0') + ':00';
   let best = [0, 0], v = -1;
-  const rows = DAYS.map((name, d) => ({ name, cells: hours.map(k => { const a = n[d] ? sums[d][k] / n[d] : 0; if (a > v) { v = a; best = [d, k]; } return { v: a, tip: `${DAYS_LONG[d]}, ${hh(k)}–${hh(k + 1)}\nśrednio ${show(f.h, round(a))}` }; }) }));
-  return card('Tydzień w pigułce', `Średnia ilość w każdej godzinie. Najwięcej: <b class="white">${DAYS_LONG[best[0]]}, ${hh(best[1])}–${hh(best[1] + 1)}</b>.`, grid('Średnia ilość według dnia tygodnia i godziny', hours.map(String), rows, f.h.color, { every: small() ? 3 : 1, cell: 26 }), 'wide');
+  const rows = DAYS.map((name, d) => ({ name, cells: hours.map(k => { const a = n[d] ? sums[d][k] / n[d] : 0; if (a > v) { v = a; best = [d, k]; } return { v: a, tip: tr`${DAYS_LONG[d]}, ${hh(k)}–${hh(k + 1)}\nśrednio ${show(f.h, round(a))}` }; }) }));
+  return card(tr('Tydzień w pigułce'), tr`Średnia ilość w każdej godzinie. Najwięcej: <b class="white">${DAYS_LONG[best[0]]}, ${hh(best[1])}–${hh(best[1] + 1)}</b>.`, grid(tr('Średnia ilość według dnia tygodnia i godziny'), hours.map(String), rows, f.h.color, { every: small() ? 3 : 1, cell: 26 }), 'wide');
 }
 
 // ---------- przerwy (złe nawyki) ----------
@@ -134,20 +135,20 @@ function gapSpread(f, wide) {
   let e = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 720, 1440, 2880, 4320, 10080, 20160, 43200].map(m => m * MIN).filter(v => s.filter(l => l < v).length > n * .03 && v <= s[n - 1]);
   while (e.length > 9) e = e.filter((_, i) => i === 0 || i % 2 === 0);
   const b = [0, ...e], short = v => edge(v).replace(/ (dzień|dni)/, 'd').replace(' min', 'm').replace(' h', 'h');
-  const items = b.map((v, i) => { const c = s.filter(l => l >= v && l < (b[i + 1] ?? Infinity)).length; return { label: i ? short(v) + '+' : b[1] ? '<' + short(b[1]) : 'wszystkie', value: c, tip: `${i === 0 ? (b[1] ? `poniżej ${edge(b[1])}` : 'wszystkie') : b[i + 1] ? `od ${edge(v)} do ${edge(b[i + 1])}` : `co najmniej ${edge(v)}`}\n${num(c)} ${plural(c, 'przerwa', 'przerwy', 'przerw')} (${num(c / n * 100, 1)}%)` }; });
-  return card('Jak długie są przerwy', `Połowa przerw trwa dłużej niż <b class="white">${dur(s[Math.floor(n / 2)])}</b>`, chart(items, { width: width(wide), title: 'Rozkład przerw między wpisami' }), wide ? 'wide' : '');
+  const items = b.map((v, i) => { const c = s.filter(l => l >= v && l < (b[i + 1] ?? Infinity)).length; return { label: i ? short(v) + '+' : b[1] ? '<' + short(b[1]) : tr('wszystkie'), value: c, tip: `${i === 0 ? (b[1] ? tr`poniżej ${edge(b[1])}` : tr('wszystkie')) : b[i + 1] ? tr`od ${edge(v)} do ${edge(b[i + 1])}` : tr`co najmniej ${edge(v)}`}\n${num(c)} ${plural(c, 'przerwa', 'przerwy', 'przerw')} (${num(c / n * 100, 1)}%)` }; });
+  return card(tr('Jak długie są przerwy'), `${tr`Połowa przerw trwa dłużej niż <b class="white">${dur(s[Math.floor(n / 2)])}`}</b>`, chart(items, { width: width(wide), title: tr('Rozkład przerw między wpisami') }), wide ? 'wide' : '');
 }
 
 /** Średni odstęp między wpisami tego samego dnia, bez nocy. */
 function gapTrend(f, wide) {
   const items = range(Math.max(f.first, f.t - 29), f.t).map(n => {
     const l = f.byDay.get(n) || [], v = l.length > 1 ? (l.at(-1).at - l[0].at) / (l.length - 1) / MIN : null;
-    return { label: date(n), value: v, tip: `${longDate(n)}\n${v == null ? (f.value(n) ? 'jeden wpis' : 'bez wpisów') : `średnio co ${dur(v * MIN)}`}` };
+    return { label: date(n), value: v, tip: `${longDate(n)}\n${v == null ? (f.value(n) ? tr('jeden wpis') : tr('bez wpisów')) : tr`średnio co ${dur(v * MIN)}`}` };
   });
   const known = items.filter(i => i.value != null);
   if (known.length < 3) return '';
   const top = Math.max(...known.map(i => i.value));
-  return card('Odstęp między wpisami', 'Średnia przerwa w ciągu dnia, bez nocy. Im wyżej, tym lepiej.', chart(items, { type: 'line', width: width(wide), title: 'Średnia przerwa w kolejnych dniach', fmt: top >= 120 ? v => num(v / 60, 1) + ' h' : v => num(v) + ' min' }), wide ? 'wide' : '');
+  return card(tr('Odstęp między wpisami'), tr('Średnia przerwa w ciągu dnia, bez nocy. Im wyżej, tym lepiej.'), chart(items, { type: 'line', width: width(wide), title: tr('Średnia przerwa w kolejnych dniach'), fmt: top >= 120 ? v => num(v / 60, 1) + ' h' : v => num(v) + ' min' }), wide ? 'wide' : '');
 }
 
 // ---------- dłuższy okres ----------
@@ -170,11 +171,11 @@ function rolling(f, a) {
   pickers.set('roll', px => {
     if (px < left - 6) return null;
     const n = Math.max(list[0], Math.min(end, Math.round(list[0] + (px - left) / (W - left - right) * (list.length - 1))));
-    return { x: x(n), y: y(avg(n)), d: dot(x(n), y(avg(n)), 5), tip: `${longDate(n)}\n${show(f.h, round(f.value(n)))}\nśrednia z 7 dni: ${show(f.h, round(avg(n)))}` };
+    return { x: x(n), y: y(avg(n)), d: dot(x(n), y(avg(n)), 5), tip: tr`${longDate(n)}\n${show(f.h, round(f.value(n)))}\nśrednia z 7 dni: ${show(f.h, round(avg(n)))}` };
   });
   const last = avg(end), before = avg(end - 7);
-  return card('Trend', `Średnia z ostatnich 7 pełnych dni: <b class="white">${esc(show(f.h, round(last)))}</b> dziennie, tydzień wcześniej: ${dotted(`<b class="white">${esc(show(f.h, round(before)))}</b>`)}`, svg('roll', W, H, 'Wartości dzienne i średnia z 7 dni', g)
-    + `<p class="keys">${key('k-dot', 'dzień')}${key('k-line', 'średnia z 7 dni')}${goal ? key('k-dash', `cel ${esc(amount(f.h, goal))}`) : ''}</p>`, 'wide');
+  return card('Trend', tr`Średnia z ostatnich 7 pełnych dni: <b class="white">${esc(show(f.h, round(last)))}</b> dziennie, tydzień wcześniej: ${dotted(`<b class="white">${esc(show(f.h, round(before)))}</b>`)}`, svg('roll', W, H, tr('Wartości dzienne i średnia z 7 dni'), g)
+    + `<p class="keys">${key('k-dot', tr('dzień'))}${key('k-line', tr('średnia z 7 dni'))}${goal ? key('k-dash', tr`cel ${esc(amount(f.h, goal))}`) : ''}</p>`, 'wide');
 }
 
 /** Suma narastająco: ten miesiąc na tle poprzednich. */
@@ -196,7 +197,7 @@ function monthRace(f, wide) {
   months.forEach((m, i) => {
     const p = m.pts, d = `M${f1(x(p[0].d - 1))} ${f1(y(0))}` + p.map(q => `L${f1(x(q.d))} ${f1(y(q.s))}`).join(''), e = p.at(-1);
     if (i) g += `<path class="ghost" d="${d}"/>`; else main = `<path class="line" d="${d}"/><path class="nowdot" d="${dot(x(e.d), y(e.s), 4.5)}"/>`;
-    for (const q of p) points.push({ x: x(q.d), y: y(q.s), tip: `${date(q.n)}\nod początku miesiąca: ${check ? days(q.s) : show(f.h, round(q.s))}` });
+    for (const q of p) points.push({ x: x(q.d), y: y(q.s), tip: tr`${date(q.n)}\nod początku miesiąca: ${check ? days(q.s) : show(f.h, round(q.s))}` });
     ends.push({ name: m.name, now: !i, y: y(e.s) });
   });
   ends.sort((a, b) => a.y - b.y).forEach((e, i) => { if (i) e.y = Math.max(e.y, ends[i - 1].y + 14); });
@@ -204,7 +205,7 @@ function monthRace(f, wide) {
   g += main + ends.map(e => text(W - right + 10, e.y + 4, e.name, 'start', e.now ? 'axis strong' : 'axis')).join('');
   pickers.set('months', nearest(points));
   const d0 = f.t - months[0].a, before = months[1].whole ? months[1].pts[Math.min(d0, months[1].pts.length - 1)].s : null, word = v => esc(check ? days(v) : show(f.h, round(v)));
-  return card('Wyścig miesięcy', `Suma od początku miesiąca.${before == null ? '' : ` Teraz <b class="white">${word(months[0].pts.at(-1).s)}</b>, miesiąc wcześniej o tej porze ${dotted(`<b class="white">${word(before)}</b>`)}`}`, svg('months', W, H, 'Suma narastająco w kolejnych miesiącach', g), wide ? 'wide' : '');
+  return card(tr('Wyścig miesięcy'), tr`Suma od początku miesiąca.${before == null ? '' : ` ${tr`Teraz <b class="white">${word(months[0].pts.at(-1).s)}</b>, miesiąc wcześniej o tej porze ${dotted(`<b class="white">${word(before)}</b>`)}`}`}`, svg('months', W, H, tr('Suma narastająco w kolejnych miesiącach'), g), wide ? 'wide' : '');
 }
 
 /** Paski 100%: tygodnie, a przy dłuższej historii miesiące. */
@@ -215,11 +216,11 @@ function shares(f, wide) {
     const top = Math.max(...range(a, last).map(f.value));
     if (!(top > 0)) return '';
     const step = Math.max(top > 4 ? 1 : .5, nice(top / 4)), k = Math.min(4, Math.ceil(top / step)), whole = f.timed.every(r => Number.isInteger(r.amount)) && step >= 1;
-    names = ['0', ...range(1, k).map(i => i === k && k * step < top ? `ponad ${num((i - 1) * step)}` : step === 1 && whole ? num(i) : whole ? `${num((i - 1) * step + 1)}–${num(i * step)}` : `do ${num(i * step)}`)];
+    names = ['0', ...range(1, k).map(i => i === k && k * step < top ? tr`ponad ${num((i - 1) * step)}` : step === 1 && whole ? num(i) : whole ? `${num((i - 1) * step + 1)}–${num(i * step)}` : tr`do ${num(i * step)}`)];
     colors = [5, 3, 2, 1, 0].slice(0, k + 1).map(i => BAND_COLORS[i]);
     slot = n => Math.min(k, Math.ceil(f.value(n) / step - 1e-9));
   } else {
-    names = h.type === 'check' ? ['niezrobione', 'zrobione'] : ['bez wpisu', 'część celu', 'cel', 'ponad 150% celu'];
+    names = h.type === 'check' ? [tr('niezrobione'), tr('zrobione')] : [tr('bez wpisu'), tr('część celu'), tr('cel'), tr('ponad 150% celu')];
     colors = (h.type === 'check' ? [0, 3] : [0, 2, 3, 5]).map(i => BAND_COLORS[i]);
     slot = n => { const v = L.entry(h, n).value, goal = L.planOn(h, n).target; return h.type === 'check' ? +L.isDone(h, n) : L.isDone(h, n) ? (v >= goal * 1.5 ? 3 : 2) : v > 0 ? 1 : 0; };
   }
@@ -230,13 +231,13 @@ function shares(f, wide) {
   const out = [...rows].slice(-10).reverse().map(([k, counts]) => ({ name: weekly ? date(k) : date(k).slice(0, 7), long: weekly ? `${date(k)} – ${date(k + 6)}` : date(k).slice(0, 7), strong: k === of(t), counts }));
   // części, które nigdy nie wystąpiły, tylko zaśmiecałyby legendę
   const used = names.map((_, i) => i).filter(i => out.some(r => r.counts[i])), only = l => used.map(i => l[i]);
-  return card(f.bad ? 'Lżejsze i cięższe dni' : 'Jak wychodzi cel', `${f.bad ? `Udział dni według ilości${h.unit ? ` (${esc(h.unit)})` : ''}` : 'Udział dni według wyniku'}, ${weekly ? 'tydzień po tygodniu' : 'miesiąc po miesiącu'}`,
-    stacked(out.map(r => ({ ...r, counts: only(r.counts) })), only(names), only(colors), 'Udział dni w kolejnych okresach', { wide, left: weekly ? 82 : 62, total: 'Dni' }), wide ? 'wide' : '');
+  return card(f.bad ? tr('Lżejsze i cięższe dni') : tr('Jak wychodzi cel'), `${f.bad ? tr`Udział dni według ilości${h.unit ? ` (${esc(h.unit)})` : ''}` : tr('Udział dni według wyniku')}, ${weekly ? tr('tydzień po tygodniu') : tr('miesiąc po miesiącu')}`,
+    stacked(out.map(r => ({ ...r, counts: only(r.counts) })), only(names), only(colors), tr('Udział dni w kolejnych okresach'), { wide, left: weekly ? 82 : 62, total: tr('Dni') }), wide ? 'wide' : '');
 }
 
 // ---------- serie i rekordy (zwykłe nawyki) ----------
 
-const UNIT = { d: ['dzień', 'dni', 'dni'], w: ['tydzień', 'tygodnie', 'tygodni'], m: ['miesiąc', 'miesiące', 'miesięcy'] };
+const UNIT = { d: [tr('dzień'), tr('dni'), tr('dni')], w: [tr('tydzień'), tr('tygodnie'), tr('tygodni')], m: [tr('miesiąc'), tr('miesiące'), tr('miesięcy')] };
 /** Długość serii po każdym okresie: [{start, end, v, kind}]. */
 function streakLine(h, t) {
   let cur = 0, kind = null;
@@ -268,10 +269,10 @@ function landscape(f, a, wide) {
     const n = x0 + (px - left) / (W - left - right) * (x1 - x0), u = list.find(u => n < u.end + 1);
     if (!u) return null;
     const cx = (x(u.start) + x(u.end + 1)) / 2;
-    return { x: cx, y: y(u.v), d: dot(x(u.end + 1), y(u.v), 5), tip: `${u.start === u.end ? longDate(u.start) : `${date(u.start)} – ${date(u.end)}`}\n${u.skipped ? 'pominięte, ' : u.pending ? 'w toku, ' : u.done ? '' : 'seria zerwana, '}seria: ${unit(u.v)}` };
+    return { x: cx, y: y(u.v), d: dot(x(u.end + 1), y(u.v), 5), tip: tr`${u.start === u.end ? longDate(u.start) : `${date(u.start)} – ${date(u.end)}`}\n${u.skipped ? tr('pominięte, ') : u.pending ? tr('w toku, ') : u.done ? '' : tr('seria zerwana, ')}seria: ${unit(u.v)}` };
   });
   const broken = list.filter((u, i) => i && !u.v && list[i - 1].v).length;
-  return card('Krajobraz serii', broken ? `Każda góra to seria. W tym czasie urwała się <b class="white">${num(broken)} ${plural(broken, 'raz', 'razy', 'razy')}</b>.` : 'Każda góra to seria. W tym czasie ani razu się nie urwała.', svg('streak', W, H, 'Długość serii w czasie', g), wide ? 'wide' : '');
+  return card(tr('Krajobraz serii'), broken ? tr`Każda góra to seria. W tym czasie urwała się <b class="white">${num(broken)} ${plural(broken, 'raz', 'razy', 'razy')}</b>.` : tr('Każda góra to seria. W tym czasie ani razu się nie urwała.'), svg('streak', W, H, tr('Długość serii w czasie'), g), wide ? 'wide' : '');
 }
 
 export const facet = (label, value, sub) => `<li><span>${label}</span><b>${value}</b><small>${sub || ''}</small></li>`;
@@ -282,29 +283,29 @@ function records(f, wide) {
   if (f.bad) {
     if (!full.length) return '';
     const min = best(full, f.value, -1), max = best(range(f.first, t), f.value), withFirst = full.filter(n => f.byDay.has(n)), late = best(withFirst, n => minuteOf(f.byDay.get(n)[0].at));
-    if (full.length > 1) out.push(facet('Najlżejszy dzień', esc(show(h, f.value(min))), longDate(min)));
-    out.push(facet('Najcięższy dzień', esc(show(h, f.value(max))), longDate(max)));
+    if (full.length > 1) out.push(facet(tr('Najlżejszy dzień'), esc(show(h, f.value(min))), longDate(min)));
+    out.push(facet(tr('Najcięższy dzień'), esc(show(h, f.value(max))), longDate(max)));
     const g = f.timed.slice(1).map((r, i) => [f.timed[i].at, r.at]).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
-    if (g) out.push(facet('Najdłuższa przerwa', dur(g[1] - g[0]), `${moment(g[0])} – ${moment(g[1])}`));
-    if (withFirst.length > 2) out.push(facet('Najpóźniejszy pierwszy wpis', time(f.byDay.get(late)[0].at), longDate(late)));
+    if (g) out.push(facet(tr('Najdłuższa przerwa'), dur(g[1] - g[0]), `${moment(g[0])} – ${moment(g[1])}`));
+    if (withFirst.length > 2) out.push(facet(tr('Najpóźniejszy pierwszy wpis'), time(f.byDay.get(late)[0].at), longDate(late)));
     // najwięcej w ciągu 60 minut
     let peak = 0, when = null;
     for (let i = 0, j = 0, s = 0; i < f.timed.length; i++) { s += f.timed[i].amount; while (f.timed[i].at - f.timed[j].at >= 60 * MIN) s -= f.timed[j++].amount; if (s > peak) { peak = s; when = f.timed[j].at; } }
-    if (peak) out.push(facet('Najwięcej w godzinę', esc(show(h, round(peak))), `od ${moment(when)}`));
+    if (peak) out.push(facet(tr('Najwięcej w godzinę'), esc(show(h, round(peak))), tr`od ${moment(when)}`));
   } else {
     const check = h.type === 'check', line = streakLine(h, t), top = best(line.map((_, i) => i), i => line[i].v), done = range(f.first, t).filter(n => check ? L.isDone(h, n) : f.value(n) > 0);
     if (!done.length) return '';
-    if (top != null && line[top].v) out.push(facet('Najdłuższa seria', `${num(line[top].v)} ${plural(line[top].v, ...UNIT[line[top].kind])}`, `${date(line.slice(0, top + 1).findLast((u, i, a) => u.v && (!i || !a[i - 1].v))?.start ?? line[top].start)} – ${date(Math.min(t, line[top].end))}`));
+    if (top != null && line[top].v) out.push(facet(tr('Najdłuższa seria'), `${num(line[top].v)} ${plural(line[top].v, ...UNIT[line[top].kind])}`, `${date(line.slice(0, top + 1).findLast((u, i, a) => u.v && (!i || !a[i - 1].v))?.start ?? line[top].start)} – ${date(Math.min(t, line[top].end))}`));
     const week = n => range(n, Math.min(t, n + 6)).reduce((s, d) => s + (check ? +L.isDone(h, d) : f.value(d)), 0), weeks = [...new Set(done.map(L.monday))], bw = best(weeks, week), word = v => esc(check ? days(v) : show(h, round(v)));
-    if (!check) { const d = best(done, f.value); out.push(facet('Najlepszy dzień', word(f.value(d)), longDate(d))); }
-    out.push(facet('Najlepszy tydzień', word(week(bw)), `${date(bw)} – ${date(bw + 6)}`));
+    if (!check) { const d = best(done, f.value); out.push(facet(tr('Najlepszy dzień'), word(f.value(d)), longDate(d))); }
+    out.push(facet(tr('Najlepszy tydzień'), word(week(bw)), `${date(bw)} – ${date(bw + 6)}`));
     const s = state.sessions.filter(x => x.h === h.id).sort((a, b) => b.seconds - a.seconds)[0];
-    if (s) out.push(facet('Najdłuższa sesja', dur(s.seconds * 1000), moment(s.started)));
+    if (s) out.push(facet(tr('Najdłuższa sesja'), dur(s.seconds * 1000), moment(s.started)));
     const total = check ? done.length : range(f.first, t).reduce((a, n) => a + f.value(n), 0), unit = h.type === 'time' ? 60 : 1, steps = check ? [7, 14, 30, 50, 100, 150, 200, 300, 365, 500, 750, 1000, 1500, 2000, 3000] : range(0, 9).flatMap(e => [1, 2.5, 5].map(m => m * 10 ** e));
     const next = steps.map(v => v * unit).find(v => v > total + L.EPS), span = Math.min(30, t - f.first + 1), pace = range(t - span + 1, t).reduce((a, n) => a + (check ? +L.isDone(h, n) : f.value(n)), 0) / span;
-    if (next && total && !L.isGoal(h)) out.push(`<li class="goalrow"><span>Następny próg: ${word(next)}</span>${bar(total / next)}<small>masz ${word(total)}${pace > 0 && (next - total) / pace < 3650 ? `, w obecnym tempie ok. ${date(t + Math.max(1, Math.ceil((next - total) / pace)))}` : ''}</small></li>`);
+    if (next && total && !L.isGoal(h)) out.push(`<li class="goalrow"><span>${tr`Następny próg: ${word(next)}</span>${bar(total / next)}<small>masz ${word(total)}${pace > 0 && (next - total) / pace < 3650 ? tr`, w obecnym tempie ok. ${date(t + Math.max(1, Math.ceil((next - total) / pace)))}` : ''}`}</small></li>`);
   }
-  return card('Rekordy', '', `<ul class="facets">${out.join('')}</ul>`, wide ? 'wide' : '');
+  return card(tr('Rekordy'), '', `<ul class="facets">${out.join('')}</ul>`, wide ? 'wide' : '');
 }
 
 // ---------- powiązania ----------
@@ -334,10 +335,10 @@ export function linkCard(habits, t, one = null) {
   const found = links(habits, t, one);
   if (!found.length) return '';
   const val = (l, v) => l.b.bad ? esc(show(l.b.h, round(v))) : pct(v);
-  return card('Powiązania', 'Różnice, które trudno uznać za przypadek. Pokazują, co idzie w parze, a nie co jest przyczyną.', `<ul class="links">${found.map(l => {
+  return card(tr('Powiązania'), tr('Różnice, które trudno uznać za przypadek. Pokazują, co idzie w parze, a nie co jest przyczyną.'), `<ul class="links">${found.map(l => {
     const top = Math.max(l.m1, l.m0), name = `${esc(l.a.h.icon)} ${esc(l.a.h.name)}`;
     const row = (label, v, n) => `<div><small>${label} (${days(n)})</small>${bar(top ? v / top : 0)}<b>${val(l, v)}</b></div>`;
-    return `<li style="--c:${l.b.h.color}"><p><b class="white">${esc(l.b.h.icon)} ${esc(l.b.h.name)}</b> ${l.b.bad ? 'dziennie' : 'zaliczone'}</p>${row(`dni z: ${name}`, l.m1, l.yes)}${row(`dni bez: ${name}`, l.m0, l.no)}</li>`;
+    return `<li style="--c:${l.b.h.color}"><p><b class="white">${esc(l.b.h.icon)} ${esc(l.b.h.name)}</b> ${l.b.bad ? tr('dziennie') : tr('zaliczone')}</p>${row(tr`dni z: ${name}`, l.m1, l.yes)}${row(tr`dni bez: ${name}`, l.m0, l.no)}</li>`;
   }).join('')}</ul>`, 'wide');
 }
 
@@ -348,9 +349,9 @@ export function mosaic(habits, t) {
   const cell = (f, d) => {
     if (d < f.first || (!f.bad && !L.planOn(f.h, d))) return '<i class="none"></i>';
     const e = f.bad ? null : L.entry(f.h, d), v = f.value(d), p = f.bad ? v / f.top : L.progress(f.h, d), off = e?.skipped || (!f.bad && !v && !L.isDue(f.h, d));
-    return `<i class="${off ? 'none' : `l${p <= 0 ? 0 : p >= 1 ? 4 : p >= .67 ? 3 : p >= .34 ? 2 : 1}`}" data-tip="${esc(`${f.h.name}\n${longDate(d)}\n${e?.skipped ? 'pominięte' : f.h.type === 'check' ? (v ? 'zrobione' : off ? 'dzień bez obowiązku' : 'nie zrobione') : show(f.h, round(v))}`)}"></i>`;
+    return `<i class="${off ? 'none' : `l${p <= 0 ? 0 : p >= 1 ? 4 : p >= .67 ? 3 : p >= .34 ? 2 : 1}`}" data-tip="${esc(`${f.h.name}\n${longDate(d)}\n${e?.skipped ? tr('pominięte') : f.h.type === 'check' ? (v ? tr('zrobione') : off ? tr('dzień bez obowiązku') : tr('nie zrobione')) : show(f.h, round(v))}`)}"></i>`;
   };
-  return card('Mozaika', `Ostatnie ${days(n)}, nawyk po nawyku. Im mocniejszy kolor, tym bliżej celu, a przy złych nawykach: tym więcej.`, `<div class="mosaic" style="--n:${n}">${list.map(h => {
+  return card(tr('Mozaika'), tr`Ostatnie ${days(n)}, nawyk po nawyku. Im mocniejszy kolor, tym bliżej celu, a przy złych nawykach: tym więcej.`, `<div class="mosaic" style="--n:${n}">${list.map(h => {
     const f = facts(h, t); f.top = Math.max(1e-9, ...cols.map(f.value));
     return `<a href="#statystyki/${h.id}"><span class="emoji">${esc(h.icon)}</span><span class="name">${esc(h.name)}</span></a><div style="--c:${h.color}">${cols.map(d => cell(f, d)).join('')}</div>`;
   }).join('')}</div><p class="keys spread"><span>${date(cols[0])}</span><span>${date(t)}</span></p>`, 'wide');
@@ -367,15 +368,15 @@ export function pack(makers) {
 /** Czego jeszcze brakuje i kiedy się pojawi. */
 function upcoming(f, others) {
   const list = [], add = (name, day) => { if (day > f.t) list.push([name, day]); };
-  if (f.timed.length) add('Tydzień w pigułce', f.first + 7);
+  if (f.timed.length) add(tr('Tydzień w pigułce'), f.first + 7);
   const goal = !f.bad && L.isGoal(f.h);
-  if (f.bad) add('Lżejsze i cięższe dni', f.first + 8);
-  else if (L.planOn(f.h, f.t)?.freq === 'daily') add('Jak wychodzi cel', f.first + 7);
+  if (f.bad) add(tr('Lżejsze i cięższe dni'), f.first + 8);
+  else if (L.planOn(f.h, f.t)?.freq === 'daily') add(tr('Jak wychodzi cel'), f.first + 7);
   if (f.h.type !== 'check') add('Trend', f.first + 14);
-  if (L.firstOfMonth(L.yearOf(f.t), L.monthOf(f.t)) <= f.first) add('Wyścig miesięcy', L.firstOfMonth(L.yearOf(f.t), L.monthOf(f.t) + 1));
-  if (others && !goal) add('Powiązania z innymi nawykami, jeśli jakieś widać', f.first + NEED + 1);
+  if (L.firstOfMonth(L.yearOf(f.t), L.monthOf(f.t)) <= f.first) add(tr('Wyścig miesięcy'), L.firstOfMonth(L.yearOf(f.t), L.monthOf(f.t) + 1));
+  if (others && !goal) add(tr('Powiązania z innymi nawykami, jeśli jakieś widać'), f.first + NEED + 1);
   if (!list.length) return '';
-  return card('Wkrótce', 'Te wykresy potrzebują trochę więcej historii', `<ul class="soon">${list.sort((a, b) => a[1] - b[1]).map(([n, d]) => `<li><span>${n}</span><b>${date(d)}</b></li>`).join('')}</ul>`, 'wide');
+  return card(tr('Wkrótce'), tr('Te wykresy potrzebują trochę więcej historii'), `<ul class="soon">${list.sort((a, b) => a[1] - b[1]).map(([n, d]) => `<li><span>${n}</span><b>${date(d)}</b></li>`).join('')}</ul>`, 'wide');
 }
 
 /** Zestaw dla jednego nawyku; a = początek wybranego zakresu, own = karty, które widok miał już wcześniej. */

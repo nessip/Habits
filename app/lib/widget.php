@@ -7,7 +7,7 @@ declare(strict_types=1);
 function widget(array $in): array
 {
     // dzień według zegara telefonu, z uwzględnieniem ustawionego początku dnia
-    $prefs = array_merge(DEFAULT_PREFS, json_decode((string)setting('prefs'), true) ?: []);
+    $prefs = prefs();
     $local = time() + v_int($in['tz'] ?? null, -840, 840, 'strefa czasowa') * 60;
     $day = gmdate('Y-m-d', $local - ((int)gmdate('G', $local) < $prefs['day_start'] ? 86400 : 0));
     $message = isset($in['h']) ? widget_add(v_habit($in['h']), $day, $in['id'] ?? null) : null;
@@ -19,7 +19,7 @@ function widget(array $in): array
             $list[] = $tile;
         }
     }
-    return ['habits' => $list, 'message' => $message];
+    return ['habits' => $list, 'message' => $message, 'lang' => lang()];
 }
 
 function widget_add(array $h, string $day, $opId): string
@@ -41,7 +41,7 @@ function widget_add(array $h, string $day, $opId): string
     foreach ((array)$r['rejected'] as $error) {
         throw new AppError($error);
     }
-    return $h['type'] === 'check' ? $h['name'] . ': zrobione' : $h['name'] . ': +' . csv_num($step);
+    return $h['type'] === 'check' ? tr('{0}: zrobione', $h['name']) : $h['name'] . ': +' . csv_num($step);
 }
 
 /** Plan obowiązujący danego dnia albo null, gdy nawyk wtedy nie działa. */

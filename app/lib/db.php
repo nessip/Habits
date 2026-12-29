@@ -1,11 +1,19 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/lang.php';
+
 const SCHEMA_VERSION = 7; // wersja 6 dodała nieużywaną już kolumnę habits.past_years
 const CONFIG_FILE = __DIR__ . '/../config.php';
 
 /** Błąd, którego treść można pokazać użytkownikowi. */
-class AppError extends RuntimeException {}
+class AppError extends RuntimeException
+{
+    public function __construct(string $text, string|int ...$values)
+    {
+        parent::__construct(tr($text, ...$values));
+    }
+}
 
 function config(): ?array
 {

@@ -2,6 +2,7 @@
 // Pola wbudowane w przeglądarkę pokazują datę według jej języka i nie da się tego zmienić.
 import * as L from './logic.js';
 import { date, moment, icon, DAYS } from './ui.js';
+import { tr } from './i18n.js';
 
 const two = v => String(v).padStart(2, '0');
 
@@ -21,14 +22,14 @@ export const toIso = text => (readDate(text, false) || '').replaceAll('/', '-');
 /** min i max w tym samym formacie co wartość, więc porównuje się je jak tekst. */
 export function dateField(name, value, { time = false, min = '2000/01/01', max = '2099/12/31 23:59', required = false } = {}) {
   return `<span class="datefield"><input type="text" name="${name}" value="${value}" data-date="${time ? 'time' : 'day'}" data-min="${min}" data-max="${max}" ${required ? 'required' : ''}
-    inputmode="numeric" autocomplete="off" maxlength="${time ? 16 : 10}" placeholder="rrrr/mm/dd${time ? ' gg:mm' : ''}"><button type="button" class="round" data-act="calendar" aria-label="Kalendarz" aria-expanded="false">${icon('calendar')}</button></span>`;
+    inputmode="numeric" autocomplete="off" maxlength="${time ? 16 : 10}" placeholder="${tr`rrrr/mm/dd${time ? tr(' gg:mm') : ''}`}"><button type="button" class="round" data-act="calendar" aria-label="${tr('Kalendarz')}" aria-expanded="false">${icon('calendar')}</button></span>`;
 }
 
 /** Sprawdza pole i ustawia komunikat błędu; zwraca poprawioną datę albo null. */
 export function checkDate(el) {
   const time = el.dataset.date === 'time', v = readDate(el.value, time), { min, max } = el.dataset;
-  el.setCustomValidity(!el.value.trim() ? '' : !v ? `Wpisz datę jako rrrr/mm/dd${time ? ' gg:mm' : ''}, np. ${time ? moment(Date.now()) : moment(Date.now()).slice(0, 10)}`
-    : v < min ? `Najwcześniej ${min}` : v > max ? `Najpóźniej ${max}` : '');
+  el.setCustomValidity(!el.value.trim() ? '' : !v ? tr`Wpisz datę jako rrrr/mm/dd${time ? tr(' gg:mm') : ''}, np. ${time ? moment(Date.now()) : moment(Date.now()).slice(0, 10)}`
+    : v < min ? tr`Najwcześniej ${min}` : v > max ? tr`Najpóźniej ${max}` : '');
   return v;
 }
 
@@ -76,7 +77,7 @@ export function calendar(box, { view, selected, min, max, pick }) {
   for (let n = first; n < next; n++) {
     days += `<button type="button" data-n="${n}" ${n === first ? `style="grid-column:${L.weekday(n) + 1}"` : ''} ${n === selected ? 'aria-current="date"' : ''} ${n < min || n > max ? 'disabled' : ''} aria-label="${date(n)}">${n - first + 1}</button>`;
   }
-  box.innerHTML = `<div class="calhead">${nav(L.firstOfMonth(y, m - 1), 'left', 'Poprzedni miesiąc', first <= min)}<b>${date(first).slice(0, 7)}</b>${nav(next, 'right', 'Następny miesiąc', next > max)}</div>
+  box.innerHTML = `<div class="calhead">${nav(L.firstOfMonth(y, m - 1), 'left', tr('Poprzedni miesiąc'), first <= min)}<b>${date(first).slice(0, 7)}</b>${nav(next, 'right', tr('Następny miesiąc'), next > max)}</div>
     <div class="caldays">${DAYS.map(d => `<small>${d}</small>`).join('')}${days}</div>`;
   box.onclick = e => {
     const b = e.target.closest('button');
@@ -109,7 +110,7 @@ export function toggleCalendar(btn) {
     const list = (count, value, name) => `<select aria-label="${name}">${[...Array(count)].map((_, i) => `<option ${two(i) === value ? 'selected' : ''}>${two(i)}</option>`).join('')}</select>`;
     const row = document.createElement('div');
     row.className = 'caltime';
-    row.innerHTML = `<span>Godzina</span>${list(24, start.slice(11, 13), 'Godzina')}<b>:</b>${list(60, start.slice(14, 16), 'Minuta')}`;
+    row.innerHTML = `<span>${tr`Godzina</span>${list(24, start.slice(11, 13), tr('Godzina'))}<b>:</b>${list(60, start.slice(14, 16), tr('Minuta'))}`}`;
     row.onchange = () => { const [h, i] = row.querySelectorAll('select'); put(`${(current() || now).slice(0, 10)} ${h.value}:${i.value}`); };
     box.append(row);
   };

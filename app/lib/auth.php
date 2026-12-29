@@ -142,7 +142,7 @@ function change_password(string $old, string $new): void
 function check_password(string $password): void
 {
     if (mb_strlen($password) < MIN_PASSWORD) {
-        throw new AppError('Hasło musi mieć co najmniej ' . MIN_PASSWORD . ' znaków.');
+        throw new AppError('Hasło musi mieć co najmniej {0} znaków.', MIN_PASSWORD);
     }
     if (strlen($password) > 72 || str_contains($password, "\0")) { // dalszych znaków bcrypt nie sprawdza
         throw new AppError('Hasło jest za długie (najwyżej 72 znaki, polskie litery liczą się podwójnie).');

@@ -19,16 +19,19 @@ function respond(array $data, int $status = 200): void
 }
 
 try {
+    // aplikacja podaje swój język w nagłówku; pliki i widget biorą go z ustawień
+    lang($_SERVER['HTTP_X_HABITS_LANG'] ?? browser_lang());
     if (!config()) {
-        respond(['error' => 'Aplikacja nie jest jeszcze zainstalowana.', 'need' => 'install'], 503);
+        respond(['error' => tr('Aplikacja nie jest jeszcze zainstalowana.'), 'need' => 'install'], 503);
     }
     $action = (string)($_GET['a'] ?? '');
 
     if ($_SERVER['REQUEST_METHOD'] === 'GET') { // pobieranie plików
         if (!is_logged_in()) {
-            respond(['error' => 'Zaloguj się.', 'need' => 'login'], 401);
+            respond(['error' => tr('Zaloguj się.'), 'need' => 'login'], 401);
         }
         migrate();
+        lang(prefs()['lang']);
         // wszystkie tabele z jednej chwili, nawet gdy inne urządzenie właśnie coś zapisuje
         db()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         db()->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
@@ -44,12 +47,13 @@ try {
             $action === 'csv' ? export_csv() : export_events_csv((string)($_GET['tz'] ?? ''));
             exit;
         }
-        respond(['error' => 'Nieznany adres.'], 404);
+        respond(['error' => tr('Nieznany adres.')], 404);
     }
 
     if ($action === 'widget') { // widget na telefonie: własny klucz zamiast ciasteczka
+        lang(prefs()['lang']);
         if (!widget_key_ok((string)($_SERVER['HTTP_X_HABITS_KEY'] ?? ''))) {
-            respond(['error' => 'Klucz widgetu jest nieważny. Utwórz nowy skrypt w Ustawieniach aplikacji Habits.'], 401);
+            respond(['error' => tr('Klucz widgetu jest nieważny. Utwórz nowy skrypt w Ustawieniach aplikacji Habits.')], 401);
         }
         migrate();
         $in = json_decode((string)file_get_contents('php://input', false, null, 0, 4096), true);
@@ -58,15 +62,15 @@ try {
 
     // własny nagłówek blokuje żądania podrobione z innych stron (CSRF)
     if (($_SERVER['HTTP_X_HABITS'] ?? '') !== '1') {
-        respond(['error' => 'Niedozwolone żądanie.'], 403);
+        respond(['error' => tr('Niedozwolone żądanie.')], 403);
     }
     if ($action !== 'login' && !is_logged_in()) {
-        respond(['error' => 'Zaloguj się.', 'need' => 'login'], 401);
+        respond(['error' => tr('Zaloguj się.'), 'need' => 'login'], 401);
     }
     $limit = ['login' => 4096, 'import' => 8 << 20][$action] ?? 1 << 20;
     $body = (string)file_get_contents('php://input', false, null, 0, $limit + 1);
     if (strlen($body) > $limit) {
-        respond(['error' => 'Za dużo danych w jednym żądaniu.'], 413);
+        respond(['error' => tr('Za dużo danych w jednym żądaniu.')], 413);
     }
     $in = json_decode($body, true);
     if (!is_array($in)) {
@@ -104,12 +108,12 @@ try {
             import_json($in);
             break;
         default:
-            respond(['error' => 'Nieznany adres.'], 404);
+            respond(['error' => tr('Nieznany adres.')], 404);
     }
     respond(['ok' => true]);
 } catch (AppError $e) {
     respond(['error' => $e->getMessage()], 400);
 } catch (Throwable $e) {
     error_log('habits: ' . $e);
-    respond(['error' => 'Błąd serwera. Szczegóły są w logu błędów PHP.'], 500);
+    respond(['error' => tr('Błąd serwera. Szczegóły są w logu błędów PHP.')], 500);
 }

@@ -25,7 +25,7 @@ const route = () => { const r = location.hash.slice(1).split('/'); r[0] = OLD_VI
 
 // ---------- shell ----------
 
-/** Date and time to the second; visible on a phone. */
+/** Date and time to the second. */
 function wallClock() {
   const now = Date.now(), text = moment(now);
   return `<p class="wallclock"><b>${text.slice(11)}:${String(new Date(now).getSeconds()).padStart(2, '0')}</b><small>${text.slice(0, 10)}</small></p>`;

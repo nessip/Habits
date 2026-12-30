@@ -52,7 +52,8 @@ button:disabled { opacity: .4; cursor: default; }
 .top nav a { display: flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 30px; text-decoration: none; color: var(--muted); font-weight: 600; }
 .top nav a:hover { color: var(--hi); }
 .top nav a[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.wallclock, .tools { display: none; }
+.tools { display: none; }
+.wallclock { padding: 0 12px; }
 .wallclock b, .wallclock small { display: block; text-align: right; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .wallclock b { font-size: 1.3rem; }
 .offline { margin: -10px 0 18px; padding: 10px 16px; border-radius: 14px; background: rgb(255 159 10 / .16); }
@@ -393,7 +394,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
   }
   .top nav a { flex: 1; flex-direction: column; gap: 2px; padding: 7px 2px; font-size: .78rem; border-radius: 16px; }
   .top nav .i { width: 24px; height: 24px; }
-  .wallclock { display: block; }
+  .wallclock { padding: 0; }
   .addhabit { margin-left: auto; padding: 0 16px; }
   .statshead { gap: 12px; margin-bottom: 16px; }
   .statshead .title { width: 100%; }

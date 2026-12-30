@@ -13,7 +13,7 @@ The interface is available in **English and Polish**.
 - **Bad habits and long timers.** Track the time since your last cigarette or count the days without coffee: when it last happened, how often it happens and how far you are from your record.
 - **Statistics that grow with your history.** One tap on a habit opens them. Streaks, records, a calendar heatmap, trends, year-over-year comparison and links between habits.
 - **Two looks.** Classic with colorful tiles, or technical with a table, thin lines and hatched charts. Choose one in Settings.
-- **Phone and desktop.** Installs as an app (PWA), works offline and sends your changes once the connection is back. On iPhone there is also a widget that runs in the free Scriptable app.
+- **Phone and desktop.** Installs as an app (PWA), works offline and sends your changes once the connection is back. On iPhone there is also a widget that runs in the free Scriptable app. It works in CarPlay too, so you can log a habit with one tap in the car.
 - **Privacy.** A single password-protected account, login attempt limits, no third-party scripts and no tracking. You can download a full backup at any time.
 
 ![Long timer statistics: every run as a dot, with a line of successive records](docs/statistics.png)
@@ -56,6 +56,7 @@ Upload the new files over the old ones and leave `config.php` in place. The data
 
 - In the widget's Parameter field, type a habit name, or several separated by commas.
 - iOS decides when a widget refreshes, usually every quarter of an hour or less often. Tapping + refreshes it at once.
+- The widget also shows up in CarPlay, and its + button works there.
 - The script contains a key that can only read today's status and add entries. Don't share it. Changing your password, logging out other devices or turning the widget off disables the key.
 
 ## Language

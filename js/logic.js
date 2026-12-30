@@ -103,6 +103,12 @@ export function dayScore(habits, n) {
   return { total, done, left, score: total ? score / total : null };
 }
 
+/** One day's share of the yearly goal in force on day n, spread evenly from its start to the end of the year. */
+export function dayShare(h, n) {
+  const year = yearOf(n);
+  return planOn(h, n).target / (firstOfMonth(year + 1, 0) - Math.max(h.start, firstOfMonth(year, 0)));
+}
+
 /** Plan to compare with: the current day doesn't count as a loss until it is over. */
 export const fairPlan = (g, live) => g.plan - (live ? Math.max(0, g.target / (g.end - g.first) - g.today) : 0);
 

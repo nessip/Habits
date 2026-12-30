@@ -727,6 +727,7 @@ export default {
   '{0}</b> <span class="muted">{1} since {2}': '{0}</b> <span class="muted">{1} od {2}',
   'Visits in the last 30 days': 'Zajrzenia w ostatnich 30 dniach',
   'Last 30 days': 'Ostatnie 30 dni',
+  'For a yearly goal, the full color is its share for one day.': 'Przy celu rocznym pełny kolor to jego część na jeden dzień.',
   'Day by day': 'Dzień po dniu',
   'not counted yet': 'jeszcze nie liczone',
   'Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More': 'Mniej <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> Więcej',

@@ -61,7 +61,7 @@ function cellFor(h, n) {
   if (!p) return e.value ? { level: Math.max(1, level(e.value / (h.usual ??= usual(h)))), tip: h.type === 'check' ? tr('done') : amount(h, e.value) } : { level: -1, tip: tr('not planned') }; // history from before tracking started
   if (e.skipped) return { level: -1, tip: tr('skipped') };
   const tip = h.type === 'check' ? (e.value ? tr('done') : tr('not done')) : amount(h, e.value);
-  if (p.freq === 'yearly') return { level: level(e.value / (p.target / 365)), tip };
+  if (p.freq === 'yearly') return { level: level(e.value / L.dayShare(h, n)), tip };
   if (!e.value && !L.isDue(h, n)) return { level: -1, tip: tr('day off') };
   return { level: level(L.progress(h, n)), tip };
 }

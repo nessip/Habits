@@ -350,14 +350,14 @@ export function linkCard(habits, t, one = null) {
 
 /** Recent days of all habits, one below another. */
 export function mosaic(habits, t) {
-  const n = small() ? 14 : 30, list = habits.filter(h => h.type !== 'run' && !h.archived && !L.isGoal(h)), cols = range(t - n + 1, t);
+  const n = small() ? 14 : 30, list = habits.filter(h => h.type !== 'run' && !h.archived), cols = range(t - n + 1, t);
   if (list.length < 2) return '';
   const cell = (f, d) => {
     if (d < f.first || (!f.bad && !L.planOn(f.h, d))) return '<i class="none"></i>';
-    const e = f.bad ? null : L.entry(f.h, d), v = f.value(d), p = f.bad ? v / f.top : L.progress(f.h, d), off = e?.skipped || (!f.bad && !v && !L.isDue(f.h, d));
+    const e = f.bad ? null : L.entry(f.h, d), v = f.value(d), p = f.bad ? v / f.top : L.isGoal(f.h) ? v / L.dayShare(f.h, d) : L.progress(f.h, d), off = e?.skipped || (!f.bad && !v && !L.isDue(f.h, d));
     return `<i class="${off ? 'none' : `l${p <= 0 ? 0 : p >= 1 ? 4 : p >= .67 ? 3 : p >= .34 ? 2 : 1}`}" data-tip="${esc(`${f.h.name}\n${longDate(d)}\n${e?.skipped ? tr('skipped') : f.h.type === 'check' ? (v ? tr('done') : off ? tr('day off') : tr('not done')) : show(f.h, round(v))}`)}"></i>`;
   };
-  return card(tr('Mosaic'), tr`The last ${days(n)}, habit by habit. The stronger the color, the closer to the goal, and for bad habits: the more there was.`, `<div class="mosaic" style="--n:${n}">${list.map(h => {
+  return card(tr('Mosaic'), tr`The last ${days(n)}, habit by habit. The stronger the color, the closer to the goal, and for bad habits: the more there was.` + (list.some(L.isGoal) ? ' ' + tr('For a yearly goal, the full color is its share for one day.') : ''), `<div class="mosaic" style="--n:${n}">${list.map(h => {
     const f = facts(h, t); f.top = Math.max(1e-9, ...cols.map(f.value));
     return `<a href="#statistics/${h.id}"><span class="emoji">${esc(h.icon)}</span><span class="name">${esc(h.name)}</span></a><div style="--hc:${h.color}">${cols.map(d => cell(f, d)).join('')}</div>`;
   }).join('')}</div><p class="keys spread"><span>${date(cols[0])}</span><span>${date(t)}</span></p>`, 'wide');

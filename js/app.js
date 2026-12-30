@@ -25,7 +25,7 @@ const route = () => { const r = location.hash.slice(1).split('/'); r[0] = OLD_VI
 
 // ---------- shell ----------
 
-/** Date and time to the second; on a phone it takes the place of the "New habit" button. */
+/** Date and time to the second; visible on a phone. */
 function wallClock() {
   const now = Date.now(), text = moment(now);
   return `<p class="wallclock"><b>${text.slice(11)}:${String(new Date(now).getSeconds()).padStart(2, '0')}</b><small>${text.slice(0, 10)}</small></p>`;
@@ -51,7 +51,6 @@ export function render() {
     <header class="top">
       <a class="brand" href="#today"><img src="img/icon-192.png" alt="" width="40" height="40"><b>Habits</b></a>
       <nav aria-label="${tr('Main')}">${nav}</nav>
-      <button class="btn primary new" data-act="new">${tr`${icon('plus')}<span>New habit`}</span></button>
       ${wallClock()}
     </header>
     ${!state.failed ? '' : `<p class="offline" role="status">${icon('offline')} ${state.error ? esc(state.error) : tr("You're offline.")} ${!pending() ? tr("You're seeing the last downloaded data.") : tr`${pending()} ${plural(pending(), 'change is waiting', 'changes are waiting')} to be sent.`}</p>`}

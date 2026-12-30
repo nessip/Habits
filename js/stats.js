@@ -97,15 +97,22 @@ export function statsView(id) {
 
 /** The habit's name with what used to be in its sheet on the main screen: adding an entry and editing. */
 function lead(h) {
-  const n = entryDay(), add = !h.archived && (L.isTracked(h) || L.planOn(h, n));
-  const name = h.type === 'run' ? tr('Add run') : tr('Add entry');
-  return `<div class="lead"><p><span class="emoji">${esc(h.icon)}</span> <b>${esc(h.name)}</b> ${L.isTracked(h) ? '' : `<span class="muted">${esc(planText(h))}</span>`}</p>
-    ${h.archived ? '' : `<div class="actions">${add ? `<button class="btn primary" data-act="open" data-h="${h.id}">${icon('plus')} ${name}${n === today() || h.type === 'run' ? '' : ` (${date(n)})`}</button>` : ''}<button class="btn" data-act="edit" data-h="${h.id}">${icon('edit')} ${tr('Edit')}</button></div>`}</div>`;
+  return `<div class="lead ${L.isTracked(h) ? 'bare' : ''}"><p><span class="emoji">${esc(h.icon)}</span> <b>${esc(h.name)}</b> ${L.isTracked(h) ? '' : `<span class="muted">${esc(planText(h))}</span>`}</p>
+    ${habitButtons(h)}</div>`;
+}
+/** Two versions: with text next to the name, and small ones next to the heading on a phone. CSS shows one of them. */
+function habitButtons(h, small = false) {
+  if (h.archived) return '';
+  const n = entryDay(), add = L.isTracked(h) || L.planOn(h, n);
+  const name = (h.type === 'run' ? tr('Add run') : tr('Add entry')) + (n === today() || h.type === 'run' ? '' : ` (${date(n)})`);
+  const button = (act, ic, text, cls = '') => small ? `<button class="round" data-act="${act}" data-h="${h.id}" aria-label="${text}">${icon(ic)}</button>`
+    : `<button class="btn ${cls}" data-act="${act}" data-h="${h.id}">${icon(ic)} ${text}</button>`;
+  return `<div class="${small ? 'tools' : 'actions'}">${add ? button('open', 'plus', name, 'primary') : ''}${button('edit', small ? 'gear' : 'edit', tr('Edit'))}</div>`;
 }
 
 function filters(one) {
   const tracked = one && L.isTracked(one);
-  return `<div class="statshead"><div class="title">${one && fromHome() ? `<a class="round" href="#today" aria-label="${tr('Back to the main screen')}">${icon('left')}</a>` : ''}<h1>${tr('Statistics')}</h1></div><div class="filters"><select data-act-change="stat-habit" aria-label="${tr('Habit')}"><option value="">${tr('All habits')}</option>${state.habits.map(h => `<option value="${h.id}" ${h === one ? 'selected' : ''}>${esc(h.icon)} ${esc(h.name)}${h.archived ? tr(' (archive)') : ''}</option>`).join('')}</select>
+  return `<div class="statshead"><div class="title">${one && fromHome() ? `<a class="round" href="#today" aria-label="${tr('Back to the main screen')}">${icon('left')}</a>` : ''}<h1>${tr('Statistics')}</h1>${one ? habitButtons(one, true) : ''}</div><div class="filters"><select data-act-change="stat-habit" aria-label="${tr('Habit')}"><option value="">${tr('All habits')}</option>${state.habits.map(h => `<option value="${h.id}" ${h === one ? 'selected' : ''}>${esc(h.icon)} ${esc(h.name)}${h.archived ? tr(' (archive)') : ''}</option>`).join('')}</select>
     ${tracked ? (one.type === 'bad' ? groupButtons() : '') : `<div class="seg" role="group" aria-label="${tr('Range')}">${Object.entries(RANGES).sort((x, y) => (+x[0] || 1e9) - (+y[0] || 1e9)).map(([k, n]) => `<button data-act="range" data-r="${k}" aria-pressed="${+k === range}">${n}</button>`).join('')}</div>`}</div></div>`;
 }
 

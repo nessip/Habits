@@ -52,7 +52,8 @@ button:disabled { opacity: .4; cursor: default; }
 .top nav a { display: flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 30px; text-decoration: none; color: var(--muted); font-weight: 600; }
 .top nav a:hover { color: var(--hi); }
 .top nav a[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.tools { display: none; }
+.tools { display: flex; gap: 8px; }
+.tools .round { width: 42px; height: 42px; }
 .wallclock { padding: 0 12px; }
 .wallclock b, .wallclock small { display: block; text-align: right; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .wallclock b { font-size: 1.3rem; }
@@ -261,9 +262,8 @@ main > h2 { margin: 30px 0 12px; }
 .kpi > span { color: var(--muted); }
 .kpi b { font-size: 1.75rem; letter-spacing: -.02em; line-height: 1.25; }
 .title { display: flex; align-items: center; gap: 14px; }
-.lead { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 18px; }
+.lead { margin-bottom: 18px; }
 .lead p { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 1.15rem; }
-.lead .actions { margin: 0; }
 .chart { display: block; width: 100%; height: auto; overflow: visible; }
 .chart .grid { stroke: rgb(var(--glass) / .1); }
 .chart .axis { fill: var(--muted); font-size: 12px; }
@@ -398,9 +398,8 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
   .addhabit { margin-left: auto; padding: 0 16px; }
   .statshead { gap: 12px; margin-bottom: 16px; }
   .statshead .title { width: 100%; }
-  .tools { display: flex; gap: 8px; margin-left: auto; }
-  .tools .round { width: 42px; height: 42px; }
-  .lead.bare, .lead .actions, .lead p > :not(.muted) { display: none; } /* the name is in the list above */
+  .tools { margin-left: auto; }
+  .lead.bare, .lead p > :not(.muted) { display: none; } /* the name is in the list above */
   .lead { margin-bottom: 14px; }
   .lead p { font-size: 1rem; }
   .timerbar { bottom: calc(76px + env(safe-area-inset-bottom)); }

@@ -11,7 +11,7 @@ The interface is available in **English and Polish**.
 - **Different kinds of habits.** Done or not done, an amount (glasses, kilometres, push-ups), or time with a timer that keeps counting after you close the app.
 - **Daily, weekly, monthly and yearly goals.** With a yearly goal, such as cycling 1000 km, you see what this month requires and whether you are ahead of the plan or behind it.
 - **Bad habits and long timers.** Track the time since your last cigarette or count the days without coffee: when it last happened, how often it happens and how far you are from your record.
-- **Statistics that grow with your history.** Streaks, records, a calendar heatmap, trends, year-over-year comparison and links between habits.
+- **Statistics that grow with your history.** One tap on a habit opens them. Streaks, records, a calendar heatmap, trends, year-over-year comparison and links between habits.
 - **Two looks.** Classic with colorful tiles, or technical with a table, thin lines and hatched charts. Choose one in Settings.
 - **Phone and desktop.** Installs as an app (PWA), works offline and sends your changes once the connection is back. On iPhone there is also a widget that runs in the free Scriptable app.
 - **Privacy.** A single password-protected account, login attempt limits, no third-party scripts and no tracking. You can download a full backup at any time.

@@ -357,6 +357,10 @@ function apply_op(array $op, int $rev): void
 
         case 'visit':
             q('INSERT INTO {visits} (day, count, rev) VALUES (?, 1, ?) ON DUPLICATE KEY UPDATE count = count + 1, rev = VALUES(rev)', [v_day($op['day'] ?? null), $rev]);
+            if (isset($op['hour'])) { // older code on the phone doesn't send the hour
+                q('INSERT INTO {visit_hours} (day, hour, count, rev) VALUES (?, ?, 1, ?) ON DUPLICATE KEY UPDATE count = count + 1, rev = VALUES(rev)',
+                  [v_day($op['day'] ?? null), v_int($op['hour'], 0, 23, 'hour'), $rev]);
+            }
             break;
 
         case 'prefs':
@@ -528,6 +532,10 @@ function snapshot(int $since): array
     foreach (q('SELECT * FROM {visits} WHERE rev > ? ORDER BY day', [$since]) as $v) {
         $visits[] = [$v['day'], (int)$v['count']];
     }
+    $visit_hours = [];
+    foreach (q('SELECT * FROM {visit_hours} WHERE rev > ? ORDER BY day, hour', [$since]) as $v) {
+        $visit_hours[] = [$v['day'], (int)$v['hour'], (int)$v['count']];
+    }
     $t = q('SELECT * FROM {timer} WHERE id = 1')->fetch();
     return [
         'habits'   => array_values($habits),
@@ -536,6 +544,7 @@ function snapshot(int $since): array
         'events'   => $events,
         'runs'     => $runs,
         'visits'   => $visits,
+        'visit_hours' => $visit_hours,
         'timer'    => $t ? ['h' => (int)$t['habit_id'], 'day' => $t['day'], 'started' => (int)$t['started']] : null,
         'prefs'    => prefs(),
     ];
@@ -600,6 +609,13 @@ function import_json(array $data): void
             q('DELETE FROM {visits}');
             foreach ($data['visits'] as $v) {
                 q('INSERT INTO {visits} (day, count, rev) VALUES (?,?,?)', [v_day($v[0] ?? null), v_int($v[1] ?? null, 0, 999999, 'visits'), $rev]);
+            }
+        }
+        if (is_array($data['visit_hours'] ?? null)) {
+            q('DELETE FROM {visit_hours}');
+            foreach ($data['visit_hours'] as $v) {
+                q('INSERT INTO {visit_hours} (day, hour, count, rev) VALUES (?,?,?,?)',
+                  [v_day($v[0] ?? null), v_int($v[1] ?? null, 0, 23, 'hour'), v_int($v[2] ?? null, 0, 999999, 'visits'), $rev]);
             }
         }
         // A running timer comes back only from a fresh backup. From an old one it would count from the day the backup was made.

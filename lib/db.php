@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/lang.php';
 
-const SCHEMA_VERSION = 7; // version 6 added the column habits.past_years, which is no longer used
+const SCHEMA_VERSION = 8; // version 6 added the column habits.past_years, which is no longer used
 const CONFIG_FILE = __DIR__ . '/../config.php';
 
 /** An error whose message can be shown to the user. */

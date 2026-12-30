@@ -56,7 +56,7 @@ function runTile(h) {
 
 // ---------- sheets ----------
 
-/** Details for a given day; called when a tile is clicked. */
+/** Details for a given day, opened from the statistics. */
 export function trackSheet(h, n) {
   if (h.type === 'bad') {
     const list = h.events.filter(e => e.day === n).reverse(), last = h.events.at(-1);
@@ -64,8 +64,7 @@ export function trackSheet(h, n) {
       <p class="muted">${last ? `${tr`Since the last one: <b class="white">${since(last.at)}`}</b>` : tr('No entries yet')}</p>
       ${n === today() ? `<button class="btn primary wide" data-act="event-now" data-h="${h.id}" data-reopen="1">${tr`Add now (+${num(h.step)})`}</button>` : ''}
       <h3>${esc(longDate(n))}: ${esc(times(h, L.eventSum(h, n, n)))}</h3>${eventList(h, list, true)}
-      <div class="actions"><button class="btn" data-act="event-form" data-h="${h.id}">${tr('Other time or amount')}</button>
-      <a class="btn" href="#statistics/${h.id}" data-act="close">${tr('Statistics')}</a><button class="btn" data-act="edit" data-h="${h.id}">${tr('Edit')}</button></div>`, 'small');
+      <div class="actions"><button class="btn" data-act="event-form" data-h="${h.id}">${tr('Other time or amount')}</button></div>`, 'small');
     return;
   }
   const i = L.runInfo(h.runs, Date.now());
@@ -73,7 +72,7 @@ export function trackSheet(h, n) {
     ${i.open ? `<button class="btn primary wide" data-act="run-stop" data-h="${h.id}">${tr`${icon('stop')} End run`}</button>`
       : `<button class="btn primary wide" data-act="run-start" data-h="${h.id}">${tr`${icon('play')} Start now`}</button>`}
     <div class="actions"><button class="btn" data-act="run-form" data-h="${h.id}" ${i.open ? `data-s="${i.open.started}"` : ''}>${i.open ? tr('Correct the start') : tr('It started earlier')}</button>
-    <a class="btn" href="#statistics/${h.id}" data-act="close">${tr('Statistics')}</a><button class="btn" data-act="edit" data-h="${h.id}">${tr('Edit')}</button></div>`, 'small');
+    <button class="btn" data-act="run-form" data-h="${h.id}">${tr('Add a past run')}</button></div>`, 'small');
 }
 
 function runSummary(i) {
@@ -271,13 +270,12 @@ function badStats(h, t) {
     ${card(tr('Time of day'), tr('Amount by hour'), hourChart(h.events.map(e => [e.at, e.amount]), tr('Time of day')))}
     ${more.more}${yearCharts(h, t)}
     <section class="card wide heat">${heatmap(null, t, h)}</section>
-    <section class="card wide"><div class="cardhead"><h2>${tr('Entries')}</h2><button class="btn" data-act="event-form" data-h="${h.id}">${tr('Add entry')}</button></div>${eventList(h, h.events.slice(-100).reverse())}</section></div>`;
+    <section class="card wide"><div class="cardhead"><h2>${tr('Entries')}</h2></div>${eventList(h, h.events.slice(-100).reverse())}</section></div>`;
 }
 
 function runStats(h) {
   const now = Date.now(), i = L.runInfo(h.runs, now);
-  const add = `<button class="btn" data-act="run-form" data-h="${h.id}">${tr('Add a past run')}</button>`;
-  if (!i.count) return `<p class="muted">${tr('Statistics appear after the first run.')}</p><div class="actions">${add}</div>`;
+  if (!i.count) return `<p class="muted">${tr('Statistics appear after the first run.')}</p>`;
   const years = L.runsByYear(h.runs, now), last = h.runs.slice(-40);
   const biggest = Math.max(i.record, i.cur), unit = biggest >= 2 * 86400000 ? [86400000, tr('days')] : [3600000, 'h'];
   const items = last.map(r => { const len = (r.ended ?? now) - r.started; return { label: moment(r.started).slice(0, 10), value: len / unit[0], tip: `${moment(r.started)}\n${duration(len)}${r.ended == null ? tr('\nrunning') : ''}` }; });
@@ -296,6 +294,6 @@ function runStats(h) {
     ${card(tr('When they end'), tr('Number of runs by ending hour'), i.done.length ? hourChart(i.done.map(r => [r.ended, 1]), tr('Ending hour')) : tr('<p class="muted">None has ended yet.</p>'))}
     ${more.small}${more.week}
     ${card(tr('Ranking'), '', `<ol class="sessions runs ranked">${top.map(row).join('')}${at > 9 ? row(ranked[at], at) : ''}</ol>`)}
-    <section class="card ${h.runs.length > 6 ? 'fill' : ''}"><div class="cardhead"><h2>${tr('History')}</h2>${add}</div><ul class="sessions runs">${h.runs.slice(-100).reverse().map(r => `<li ${r.ended == null ? 'class="now"' : ''}><b>${r.ended == null ? since(r.started) : duration(r.ended - r.started)}</b><span>${moment(r.started)} – ${r.ended == null ? tr('running') : moment(r.ended)}</span>
+    <section class="card ${h.runs.length > 6 ? 'fill' : ''}"><div class="cardhead"><h2>${tr('History')}</h2></div><ul class="sessions runs">${h.runs.slice(-100).reverse().map(r => `<li ${r.ended == null ? 'class="now"' : ''}><b>${r.ended == null ? since(r.started) : duration(r.ended - r.started)}</b><span>${moment(r.started)} – ${r.ended == null ? tr('running') : moment(r.ended)}</span>
       <button class="round" data-act="run-form" data-h="${h.id}" data-s="${r.started}" aria-label="${tr`Edit run from ${moment(r.started)}`}">${icon('edit')}</button></li>`).join('')}</ul></section></div>`;
 }

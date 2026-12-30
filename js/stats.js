@@ -1,12 +1,12 @@
 // Statistics: ranking, heatmap and the analysis screen.
 import { state, push, habit } from './store.js';
 import * as L from './logic.js';
-import { esc, num, pct, plural, minutes, amount, date, longDate, DAYS, DAYS_LONG, MONTHS, bar, chart, toast, PERIODS } from './ui.js';
+import { esc, num, pct, plural, minutes, amount, date, longDate, DAYS, DAYS_LONG, MONTHS, bar, chart, icon, toast, PERIODS } from './ui.js';
 import { trackOverview, trackStats, logList, groupButtons, setGroup } from './track.js';
 import { habitCharts, linkCard, mosaic } from './habitcharts.js';
 import { goalCards } from './goalcharts.js';
 import { yearCharts } from './yearcharts.js';
-import { render, today, planText, openHabit } from './app.js';
+import { render, today, planText, openHabit, entryDay, fromHome } from './app.js';
 import { tr } from './i18n.js';
 
 let range = 30, weeks = 53, goalYear = null;
@@ -20,7 +20,8 @@ export function ranking(habits, t, a = t - 29, name = tr('30 days')) {
     : tr('<p class="muted">The ranking appears after the first entries.</p>')}`;
 }
 
-export function heatmap(habits, t, one = null) {
+/** Calendar squares, one column per week. cell(day) returns {level, tip}; act = what a click does. */
+export function dayGrid(t, weeks, cell, act = '') {
   const first = L.monday(t) - 7 * (weeks - 1);
   let months = '', cells = '', prev = -1;
   for (let w = 0; w < weeks; w++) {
@@ -30,16 +31,20 @@ export function heatmap(habits, t, one = null) {
     for (let i = 0; i < 7; i++) {
       const n = first + w * 7 + i;
       if (n > t) continue;
-      const c = one ? cellFor(one, n) : cellAll(habits, n);
-      cells += `<i class="${c.level < 0 ? 'none' : 'l' + c.level}" style="grid-area:${i + 2}/${w + 2}" data-act="day" data-day="${n}" data-tip="${esc(date(n) + '\n' + c.tip)}"></i>`;
+      const c = cell(n);
+      cells += `<i class="${c.level < 0 ? 'none' : 'l' + c.level}" style="grid-area:${i + 2}/${w + 2}" ${act && `data-act="${act}"`} data-day="${n}" data-tip="${esc(date(n) + '\n' + c.tip)}"></i>`;
     }
   }
   const labels = [0, 2, 4, 6].map(i => `<span class="d" style="grid-area:${i + 2}/1">${DAYS[i]}</span>`).join('');
+  return `<div class="heat-scroll"><div class="heatgrid" style="--w:${weeks}">${months}${labels}${cells}</div></div>`;
+}
+
+export function heatmap(habits, t, one = null) {
   return `<div class="cardhead"><h2>${one ? tr('Calendar') : tr('All habits')}</h2><select data-act-change="weeks" aria-label="${tr('Calendar range')}">${[13, 26, 53].map(w => `<option value="${w}" ${w === weeks ? 'selected' : ''}>${w} ${plural(w, 'week', 'weeks')}</option>`).join('')}</select></div>
-    <div class="heat-scroll" ${one ? `style="--hc:${one.color}"` : ''}><div class="heatgrid" style="--w:${weeks}">${months}${labels}${cells}</div></div>
+    <div ${one ? `style="--hc:${one.color}"` : ''}>${dayGrid(t, weeks, n => one ? cellFor(one, n) : cellAll(habits, n), 'day')}</div>
     <div class="legend"><span><i class="none"></i> ${tr('Not planned</span><span>Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More')}</span></div>`;
 }
-const level = s => s <= 0 ? 0 : s >= 1 ? 4 : s >= .67 ? 3 : s >= .34 ? 2 : 1;
+export const level = s => s <= 0 ? 0 : s >= 1 ? 4 : s >= .67 ? 3 : s >= .34 ? 2 : 1;
 function cellAll(habits, n) {
   const s = L.dayScore(habits, n);
   return s.total ? { level: level(s.score), tip: tr`${pct(s.score)}, ${s.done} of ${s.total}` } : { level: -1, tip: tr('not planned') };
@@ -81,18 +86,26 @@ function delta(now, before) {
 export function statsView(id) {
   const t = today(), one = id ? habit(id) : null;
   const all = state.habits.filter(h => h.start <= t);
-  if (one && L.isTracked(one)) return `${filters(one)}<div style="--hc:${one.color}" class="onehabit"><p class="lead"><span class="emoji">${esc(one.icon)}</span> <b>${esc(one.name)}</b></p>${trackStats(one, t)}</div>`;
+  if (one && L.isTracked(one)) return `${filters(one)}<div style="--hc:${one.color}" class="onehabit">${lead(one)}${trackStats(one, t)}</div>`;
   if (!all.length) return tr('<h1>Statistics</h1><p class="muted">Statistics appear when your first habit starts.</p>');
-  if (one && one.start > t) return `${filters(one)}<p class="muted">${tr`This habit starts on ${date(one.start)}. ${esc(planText(one))}.`}</p>`;
+  if (one && one.start > t) return `${filters(one)}${lead(one)}<p class="muted">${tr`This habit starts on ${date(one.start)}. ${esc(planText(one))}.`}</p>`;
   const firstDay = one ? L.firstDay(one) : Math.min(...all.map(h => h.start));
   const a = range ? Math.max(t - range + 1, firstDay) : firstDay;
   const prev = range && firstDay <= t - range ? [t - 2 * range + 1, t - range] : null;
   return filters(one) + (one ? habitStats(one, a, t, prev) : overall(all, a, t, prev));
 }
 
+/** The habit's name with what used to be in its sheet on the main screen: adding an entry and editing. */
+function lead(h) {
+  const n = entryDay(), add = !h.archived && (L.isTracked(h) || L.planOn(h, n));
+  const name = h.type === 'run' ? tr('Add run') : tr('Add entry');
+  return `<div class="lead"><p><span class="emoji">${esc(h.icon)}</span> <b>${esc(h.name)}</b> ${L.isTracked(h) ? '' : `<span class="muted">${esc(planText(h))}</span>`}</p>
+    ${h.archived ? '' : `<div class="actions">${add ? `<button class="btn primary" data-act="open" data-h="${h.id}">${icon('plus')} ${name}${n === today() || h.type === 'run' ? '' : ` (${date(n)})`}</button>` : ''}<button class="btn" data-act="edit" data-h="${h.id}">${icon('edit')} ${tr('Edit')}</button></div>`}</div>`;
+}
+
 function filters(one) {
   const tracked = one && L.isTracked(one);
-  return `<div class="statshead"><h1>${tr('Statistics')}</h1><div class="filters"><select data-act-change="stat-habit" aria-label="${tr('Habit')}"><option value="">${tr('All habits')}</option>${state.habits.map(h => `<option value="${h.id}" ${h === one ? 'selected' : ''}>${esc(h.icon)} ${esc(h.name)}${h.archived ? tr(' (archive)') : ''}</option>`).join('')}</select>
+  return `<div class="statshead"><div class="title">${one && fromHome() ? `<a class="round" href="#today" aria-label="${tr('Back to the main screen')}">${icon('left')}</a>` : ''}<h1>${tr('Statistics')}</h1></div><div class="filters"><select data-act-change="stat-habit" aria-label="${tr('Habit')}"><option value="">${tr('All habits')}</option>${state.habits.map(h => `<option value="${h.id}" ${h === one ? 'selected' : ''}>${esc(h.icon)} ${esc(h.name)}${h.archived ? tr(' (archive)') : ''}</option>`).join('')}</select>
     ${tracked ? (one.type === 'bad' ? groupButtons() : '') : `<div class="seg" role="group" aria-label="${tr('Range')}">${Object.entries(RANGES).sort((x, y) => (+x[0] || 1e9) - (+y[0] || 1e9)).map(([k, n]) => `<button data-act="range" data-r="${k}" aria-pressed="${+k === range}">${n}</button>`).join('')}</div>`}</div></div>`;
 }
 
@@ -172,7 +185,7 @@ function habitStats(h, a, t, prev) {
   const secs = sessions.reduce((x, y) => x + y.seconds, 0), longest = Math.max(0, ...sessions.map(x => x.seconds));
   const goal = isGoal ? goalCards(h, t, goalYear) : { top: '', more: '' };
   const more = habitCharts(h, t, a, sessions.length ? [w => card(tr('Time of day'), tr('Timer minutes by starting hour'), chart(hours(sessions), { width: width(w), title: tr('Time of day') }), w ? 'wide' : '')] : []);
-  return `<div style="--hc:${h.color}" class="onehabit"><p class="lead"><span class="emoji">${esc(h.icon)}</span> <b>${esc(h.name)}</b> <span class="muted">${esc(planText(h))}</span></p>
+  return `<div style="--hc:${h.color}" class="onehabit">${lead(h)}
   <div class="kpis">${kpi(tr('Success rate'), pct(r), delta(r, before) || (isGoal ? tr('vs plan') : ''))}${kpi(tr('Current streak'), span(s), tr`record: ${s.best} ${plural(s.best, ...PERIODS[s.kind])}`)}
     ${check || isGoal ? '' : kpi(tr('Days with goal'), num(doneDays), tr`${vals.length} ${plural(vals.length, 'day', 'days')} with an entry`)}
     ${check ? kpi(tr('Completions'), num(doneDays), RANGES[range].toLowerCase()) : kpi(tr('Total|amount'), esc(amount(h, total)), RANGES[range].toLowerCase())}
@@ -184,7 +197,7 @@ function habitStats(h, a, t, prev) {
     ${more.top}
     <section class="card wide heat">${heatmap(null, t, h)}</section>
     ${goal.more}${more.more}${yearCharts(h, t, isGoal)}
-    ${check ? '' : `<section class="card wide"><div class="cardhead"><h2>${tr('Entries')}</h2>${h.archived || !p ? '' : `<button class="btn" data-act="event-form" data-h="${h.id}">${tr('Add entry')}</button>`}</div>${logList(h, L.dayLog(h, state.sessions, a, t).slice(0, 100))}</section>`}
+    ${check ? '' : `<section class="card wide"><div class="cardhead"><h2>${tr('Entries')}</h2></div>${logList(h, L.dayLog(h, state.sessions, a, t).slice(0, 100))}</section>`}
   </div></div>`;
 }
 

@@ -112,6 +112,16 @@ CREATE TABLE IF NOT EXISTS {visits} (
   KEY rev (rev)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- The same visits by hour (0-23, in the time zone of the device). Visits from before schema 8 have no hour, so they are only in visits.
+CREATE TABLE IF NOT EXISTS {visit_hours} (
+  day DATE NOT NULL,
+  hour TINYINT UNSIGNED NOT NULL,
+  count INT UNSIGNED NOT NULL,
+  rev INT UNSIGNED NOT NULL,
+  PRIMARY KEY (day, hour),
+  KEY rev (rev)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Ids of the operations already carried out, so that a repeated upload from a phone doubles nothing.
 CREATE TABLE IF NOT EXISTS {ops} (
   id CHAR(36) NOT NULL PRIMARY KEY,

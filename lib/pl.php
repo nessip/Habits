@@ -57,6 +57,7 @@ return [
     'type' => 'typ',
     'value' => 'wartość',
     'visits' => 'zajrzenia',
+    'hour' => 'godzina',
     'language' => 'język',
     'look' => 'wygląd',
     // CSV and widget

@@ -12,7 +12,11 @@ import { setDesign } from './design.js';
 const app = $('#app');
 export const today = () => L.todayNumber(state.prefs.day_start);
 let selected = today(), lastToday = selected, installPrompt = null, alarm = null, wakeLock = null, audio = null, tickPrev = null;
+let shown = 'today', homeY = 0, home = null; // home = scroll position to come back to after looking at a habit's statistics
 let revealed = false; // hidden habits revealed with the link, until the app is closed
+/** The day an entry from the statistics goes to: the one picked on the main screen if the habit was opened there. */
+export const entryDay = () => selected;
+export const fromHome = () => home !== null;
 export const active = () => state.habits.filter(h => !h.archived);
 
 const VIEWS = { today: [tr('Today'), 'today'], habits: [tr('Habits'), 'list'], statistics: [tr('Statistics'), 'stats'], settings: [tr('Settings'), 'settings'] };
@@ -20,6 +24,17 @@ const OLD_VIEWS = { dzis: 'today', nawyki: 'habits', statystyki: 'statistics', u
 const route = () => { const r = location.hash.slice(1).split('/'); r[0] = OLD_VIEWS[r[0]] || r[0]; return VIEWS[r[0]] ? r : ['today']; };
 
 // ---------- shell ----------
+
+/** Date and time to the second; on a phone it takes the place of the "New habit" button. */
+function wallClock() {
+  const now = Date.now(), text = moment(now);
+  return `<p class="wallclock"><b>${text.slice(11)}:${String(new Date(now).getSeconds()).padStart(2, '0')}</b><small>${text.slice(0, 10)}</small></p>`;
+}
+function tickClock() {
+  const el = $('.wallclock');
+  if (el && !document.hidden) el.outerHTML = wallClock();
+  setTimeout(tickClock, 1000 - Date.now() % 1000 + 5); // right after the second changes
+}
 
 export function render() {
   if (state.need === 'install') { location.replace('install.php'); return; }
@@ -37,6 +52,7 @@ export function render() {
       <a class="brand" href="#today"><img src="img/icon-192.png" alt="" width="40" height="40"><b>Habits</b></a>
       <nav aria-label="${tr('Main')}">${nav}</nav>
       <button class="btn primary new" data-act="new">${tr`${icon('plus')}<span>New habit`}</span></button>
+      ${wallClock()}
     </header>
     ${!state.failed ? '' : `<p class="offline" role="status">${icon('offline')} ${state.error ? esc(state.error) : tr("You're offline.")} ${!pending() ? tr("You're seeing the last downloaded data.") : tr`${pending()} ${plural(pending(), 'change is waiting', 'changes are waiting')} to be sent.`}</p>`}
     <main data-key="${view}">${body}</main>
@@ -107,7 +123,7 @@ function tile(h, n) {
     const [btn, lines, bottom] = trackTile(h, n);
     return `<article class="tile" data-key="t${h.id}" style="--hc:${h.color};--ink:${inkOn(h.color)}">
       <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="grow"></span><span class="btns">${btn}</span></div>
-      <button class="name" data-act="open" data-h="${h.id}">${esc(h.name)}</button><div class="info">${lines.map(l => `<p>${l}</p>`).join('')}</div>${strip(h, n)}${bottom}</article>`;
+      <a class="name" href="#statistics/${h.id}">${esc(h.name)}</a><div class="info">${lines.map(l => `<p>${l}</p>`).join('')}</div>${strip(h, n)}${bottom}</article>`;
   }
   const p = L.planOn(h, n), e = L.entry(h, n), t = today(), done = L.isDone(h, n), goal = L.goalInfo(h, n);
   const month = p.freq === 'monthly' && L.monthInfo(h, n, t);
@@ -141,7 +157,7 @@ function tile(h, n) {
   if (running) lines.push('<b data-live="clock"></b>');
   return `<article class="tile ${done ? 'done' : ''} ${e.skipped ? 'skipped' : ''}" data-key="t${h.id}" style="--hc:${h.color};--ink:${inkOn(h.color)}">
     <div class="row"><span class="emoji" aria-hidden="true">${esc(h.icon)}</span><span class="grow"></span><span class="btns">${btn}</span></div>
-    <button class="name" data-act="open" data-h="${h.id}">${esc(h.name)}</button>
+    <a class="name" href="#statistics/${h.id}">${esc(h.name)}</a>
     <div class="info">${lines.map(l => `<p>${l}</p>`).join('')}</div>${strip(h, n)}${bars}</article>`;
 }
 /** The required amount rounded up: whole units and minutes, fractions only for small goals (e.g. km). */
@@ -167,8 +183,7 @@ export function openHabit(id) {
     <div id="progress">${progressBox(h, n)}</div>
     <div class="facts"><span>${tr`Streak: <b>${st.cur} ${plural(st.cur, ...unit)}</b></span><span>Record: <b>${st.best} ${plural(st.best, ...unit)}`}</b></span></div>
     ${h.type === 'check' ? '' : `<h3>${tr('Entries')}</h3><div id="log">${dayList(h, n)}</div>`}
-    <div class="actions">${h.type === 'check' ? '' : `<button class="btn" data-act="event-form" data-h="${h.id}">${tr('Other time or amount')}</button>`}${goal ? '' : `<button class="btn" data-act="skip" data-h="${h.id}">${e.skipped ? tr("Don't skip") : tr('Skip this day')}</button>`}
-      <a class="btn" href="#statistics/${h.id}" data-act="close">${tr('Statistics')}</a><button class="btn" data-act="edit" data-h="${h.id}">${tr('Edit')}</button></div>
+    <div class="actions">${h.type === 'check' ? '' : `<button class="btn" data-act="event-form" data-h="${h.id}">${tr('Other time or amount')}</button>`}${goal ? '' : `<button class="btn" data-act="skip" data-h="${h.id}">${e.skipped ? tr("Don't skip") : tr('Skip this day')}</button>`}</div>
     ${goal ? '' : tr('<p class="hint">A skipped day doesn\'t break your streak or lower your score.</p>')}`, 'small');
 }
 /** Progress of the yearly or monthly goal in the habit sheet. */
@@ -340,7 +355,7 @@ function habitsView() {
     <button class="round" data-act="move" data-h="${h.id}" data-d="-1" aria-label="${tr`${esc(h.name)}: move up`}" ${i ? '' : 'disabled'}>${icon('up')}</button>
     <button class="round" data-act="move" data-h="${h.id}" data-d="1" aria-label="${tr`${esc(h.name)}: move down`}" ${i < list.length - 1 ? '' : 'disabled'}>${icon('down')}</button>
     <button class="round" data-act="edit" data-h="${h.id}" aria-label="${tr`${esc(h.name)}: edit`}">${icon('edit')}</button>`}</li>`;
-  return `<h1>${tr('Habits')}</h1><ul class="list card active">${list.map(row).join('') || tr('<li class="muted">No active habits.</li>')}</ul>
+  return `<div class="title"><h1>${tr('Habits')}</h1><button class="btn primary addhabit" data-act="new">${tr`${icon('plus')}<span>New habit`}</span></button></div><ul class="list card active">${list.map(row).join('') || tr('<li class="muted">No active habits.</li>')}</ul>
     ${arch.length ? `<h2>${tr('Archive')}</h2><ul class="list card">${arch.map(row).join('')}</ul>` : ''}`;
 }
 
@@ -362,11 +377,11 @@ function settingsView() {
     ${sw('sound', tr('Sound when the goal is reached'), tr('While the timer is open'))}${sw('wake', tr('Keep the screen on'), tr('While the big timer is visible'))}${sw('notify', tr('Goal notification'), tr('The phone may delay or block it when it puts the app to sleep'))}</section>
   <section class="card"><h2>${tr('Data')}</h2><p>${tr('The JSON backup contains everything and can be loaded back. The CSV opens in Excel.')}</p>
     <div class="actions"><a class="btn" href="api.php?a=export" download>${tr('Download backup')}</a><a class="btn" href="api.php?a=csv" download>${tr`Download CSV</a>${state.habits.some(h => L.isTracked(h) || h.events.length) ? `<a class="btn" href="api.php?a=csv_events&amp;tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}" download>${tr('CSV of entries with time')}</a>` : ''}`}<label class="btn">${tr('Load backup')}<input type="file" accept=".json,application/json" data-act-change="import" class="sr"></label></div></section>
-  ${visitsCard()}
   <section class="card"><h2>${tr('Security')}</h2><form class="form" data-form="password"><input type="text" value="habits" autocomplete="username" hidden>
     <label>${tr('Current password')}<input name="old" type="password" required autocomplete="current-password"></label><label>${tr('New password (min. 10 characters)')}<input name="new" type="password" minlength="10" required autocomplete="new-password"></label>
     <button class="btn">${tr('Change password')}</button><p class="hint">${tr('Changing the password or logging out other devices also turns the widget off.')}</p></form>
-    <div class="actions"><button class="btn" data-act="logout-others">${tr('Log out other devices')}</button><button class="btn danger" data-act="logout">${tr('Log out')}</button></div></section></div>`;
+    <div class="actions"><button class="btn" data-act="logout-others">${tr('Log out other devices')}</button><button class="btn danger" data-act="logout">${tr('Log out')}</button></div></section>
+  ${visitsCard()}</div>`;
 }
 
 /** The widget runs in the free Scriptable app, because iOS doesn't let websites have their own widgets. */
@@ -404,14 +419,14 @@ const actions = {
   new: () => openEditor(),
   edit: el => openEditor(habit(el.dataset.h)),
   close: () => closeSheet(),
-  day: el => { selected = +el.dataset.day; if (route()[0] !== 'today') location.hash = 'today'; render(); },
+  day: el => { selected = +el.dataset.day; if (route()[0] !== 'today') { home = null; location.hash = 'today'; } render(); },
   calendar: el => toggleCalendar(el),
   'pick-day': () => {
     const d = sheet(`${sheetHead(tr('Pick a day'))}<div class="calendar"></div>`, 'small');
     calendar($('.calendar', d), { view: selected, selected, min: L.dn('2000-01-01'), max: today(), pick: n => { selected = n; closeSheet(); render(); } });
   },
   week: el => { selected = Math.min(today(), selected + +el.dataset.d); render(); },
-  'event-form': el => { setTrackDay(route()[0] === 'today' ? selected : today()); trackActions['event-form'](el); },
+  'event-form': el => { setTrackDay(selected); trackActions['event-form'](el); },
   open: el => openHabit(+el.dataset.h),
   toggle: el => {
     const h = habit(el.dataset.h), e = L.entry(h, selected);
@@ -521,7 +536,18 @@ document.addEventListener('submit', async e => {
 $('#sheet').addEventListener('close', () => { $('#sheet').innerHTML = ''; placeToast(); wakeLock?.release().catch(() => {}); });
 
 const openFromHash = () => { if (location.hash === '#timer' && state.loaded && !state.need) { history.replaceState(null, '', '#today'); render(); openTimer(); return true; } };
-window.addEventListener('hashchange', () => { if (openFromHash()) return; render(); scrollTo(0, 0); });
+window.addEventListener('scroll', () => { if (route()[0] === 'today' && shown === 'today') homeY = scrollY; }, { passive: true });
+window.addEventListener('hashchange', () => {
+  const [view, arg] = route(), from = shown;
+  shown = view;
+  if (openFromHash()) { home = null; return; }
+  if (view === 'statistics' && from === 'today') home = arg ? homeY : null;
+  if (view === 'statistics' && arg && home === null) selected = today();
+  const y = view === 'today' && home || 0;
+  if (view !== 'statistics') home = null;
+  render();
+  scrollTo(0, y);
+});
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (route()[0] === 'settings') render(); });
 window.addEventListener('online', () => sync());
 window.addEventListener('resize', () => { if (route()[0] === 'statistics') render(); });
@@ -529,6 +555,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { rev
 // a window covered by another program doesn't always report being hidden
 for (const type of ['focus', 'pointerdown']) window.addEventListener(type, () => look(true));
 setInterval(tickDurations, 1000);
+tickClock();
 // the ranking position and the bars change on their own as time passes
 setInterval(() => { if (!document.hidden && state.loaded && !state.need && ['today', 'statistics'].includes(route()[0]) && active().some(L.isTracked)) render(); }, 60000);
 let syncing = false; // fetch changes from other devices every 15 s while the app is on screen
@@ -548,6 +575,7 @@ const followDesign = () => { if (state.loaded && !state.need) setDesign(state.pr
 listen(() => { followDesign(); newDay(); render(); look(); followLang(); }, (id, msg) => toast(msg));
 initTooltip();
 followDesign();
+shown = route()[0];
 if (!openFromHash()) render();
 look();
 sync().then(() => openFromHash());

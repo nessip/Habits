@@ -6,10 +6,10 @@ const DATA = 'habits.data', OP = 'habits.op.', OLD_QUEUE = 'habits.queue';
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* no space left: memory still works */ } };
 
-const empty = () => ({ rev: 0, habits: [], entries: {}, sessions: {}, events: {}, runs: {}, visits: {}, timer: null, prefs: { day_start: 0, sound: true, wake: true, notify: false } });
+const empty = () => ({ rev: 0, habits: [], entries: {}, sessions: {}, events: {}, runs: {}, visits: {}, visitHours: {}, timer: null, prefs: { day_start: 0, sound: true, wake: true, notify: false } });
 // Increase after every change in the data from the server. A copy saved by older code may have skipped new
 // kinds of data and still moved the rev number forward, so everything has to be fetched again.
-const FORMAT = 6;
+const FORMAT = 7;
 let base = { ...empty(), ...read(DATA, {}) };
 const cached = base.rev > 0;
 if (base.format !== FORMAT) Object.assign(base, { rev: 0, format: FORMAT });
@@ -48,7 +48,7 @@ if (!unsaved.size) try { localStorage.removeItem(OLD_QUEUE); } catch { /* no acc
 
 let flying = null;
 
-export const state = { habits: [], sessions: [], visits: new Map(), timer: null, prefs: base.prefs, online: true, need: null, failed: false, loaded: cached };
+export const state = { habits: [], sessions: [], visits: new Map(), visitHours: [], timer: null, prefs: base.prefs, online: true, need: null, failed: false, loaded: cached };
 
 let onChange = () => {}, onReject = () => {};
 export const listen = (change, reject) => { onChange = change; onReject = reject; };
@@ -69,6 +69,7 @@ function build() {
   const sessions = new Map(Object.entries(base.sessions));
   const events = new Map(Object.entries(base.events)), runs = new Map(Object.entries(base.runs));
   const visits = new Map(Object.entries(base.visits).map(([d, n]) => [dn(d), n]));
+  const visitHours = new Map(Object.entries(base.visitHours));
   let timer = base.timer, prefs = base.prefs;
   const add = (id, day, delta) => {
     const h = byId.get(id), n = dn(day);
@@ -118,7 +119,11 @@ function build() {
     if (op.t === 'run.save') { runs.delete(op.h + '|' + op.old); runs.set(key, [op.ended ?? null, 0]); }
     if (op.t === 'run.delete') runs.delete(key);
     if (op.t === 'habit.hide' && byId.has(op.h)) byId.get(op.h).hidden = op.hidden;
-    if (op.t === 'visit') visits.set(dn(op.day), (visits.get(dn(op.day)) || 0) + 1);
+    if (op.t === 'visit') {
+      visits.set(dn(op.day), (visits.get(dn(op.day)) || 0) + 1);
+      const at = op.day + '|' + op.hour;
+      if (op.hour != null) visitHours.set(at, (visitHours.get(at) || 0) + 1);
+    }
     if (op.t === 'prefs') prefs = op.prefs;
   }
   for (const [k, [day, amount]] of events) {
@@ -136,6 +141,7 @@ function build() {
     .sort((a, b) => b.started - a.started);
   state.timer = timer && byId.has(timer.h) ? timer : null;
   state.visits = visits;
+  state.visitHours = [...visitHours].map(([k, count]) => ({ day: dn(k.split('|')[0]), hour: +k.split('|')[1], count }));
   state.prefs = prefs;
 }
 build();
@@ -155,13 +161,14 @@ export async function api(action, body = {}) {
 }
 
 function merge(r) {
-  if (r.full) Object.assign(base, { entries: {}, sessions: {}, events: {}, runs: {}, visits: {} });
+  if (r.full) Object.assign(base, { entries: {}, sessions: {}, events: {}, runs: {}, visits: {}, visitHours: {} });
   const ids = new Set(r.habits.map(h => h.id));
   for (const [h, day, value, skipped] of r.entries) base.entries[h + '|' + dn(day)] = [value, skipped];
   for (const [h, started, day, sec] of r.sessions) base.sessions[h + '|' + started] = [day, sec];
   for (const [h, at, day, amount] of r.events) base.events[h + '|' + at] = [day, amount];
   for (const [h, started, ended, deleted] of r.runs) base.runs[h + '|' + started] = [ended, deleted];
   for (const [day, n] of r.visits) base.visits[day] = n;
+  for (const [day, hour, n] of r.visit_hours ?? []) base.visitHours[day + '|' + hour] = n;
   for (const map of [base.entries, base.sessions, base.events, base.runs]) for (const k in map) if (!ids.has(+k.split('|')[0])) delete map[k];
   Object.assign(base, { habits: r.habits, timer: r.timer, prefs: r.prefs, rev: r.rev });
 }

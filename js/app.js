@@ -513,10 +513,19 @@ const changes = {
   },
 };
 
+// A press and its release must both be on the backdrop: selecting text in a field and letting go outside the sheet must not close it.
+// The sheet's own padding has the same target as the backdrop, hence the coordinates.
+const onBackdrop = e => {
+  if (e.target.id !== 'sheet') return false;
+  const r = e.target.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+};
+let pressedBackdrop = false;
+document.addEventListener('pointerdown', e => { pressedBackdrop = onBackdrop(e); }, true);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (el && !el.disabled) actions[el.dataset.act]?.(el, e);
-  if (e.target.id === 'sheet') closeSheet(); // click on the backdrop
+  if (pressedBackdrop && onBackdrop(e)) closeSheet();
 });
 document.addEventListener('change', e => { const a = e.target.dataset.actChange; if (a) (changes[a] || actions[a])?.(e.target); });
 document.addEventListener('submit', async e => {

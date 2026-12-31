@@ -41,7 +41,8 @@ export function openEditor(h) {
     <fieldset><legend>${tr('Icon')}</legend><div class="icons">${ICONS.map(i => `<button type="button" data-act="icon" data-i="${i}" aria-label="${tr`Icon ${i}`}">${i}</button>`).join('')}</div>
       <label class="inline">${tr('Another emoji')}<input name="icon" maxlength="16" required value="${esc(v.icon)}"></label></fieldset>
     <fieldset><legend>${tr('Color')}</legend><div class="colors">${Object.entries(COLORS).map(([c, n]) => `<label style="--hc:${c}"><input type="radio" name="color" value="${c}" aria-label="${n}" ${c === v.color ? 'checked' : ''}></label>`).join('')}</div></fieldset>
-    ${h ? '' : `<fieldset><legend>${tr('What are you tracking?')}</legend>${seg('type', { check: tr('Done / not done'), count: tr('Amount'), time: tr('Time (timer)'), bad: tr('Bad habit'), run: tr('Long timer') }, v.type).replace('seg', 'seg wrap')}<p class="hint" id="type-hint"></p></fieldset>`}
+    ${h && L.isLogged(h) ? `<fieldset><legend>${tr('What are you tracking?')}</legend>${seg('type', { tally: tr('Just counting'), bad: tr('Bad habit') }, v.type)}<p class="hint" id="type-hint"></p><p class="hint">${tr('You can change it at any time, all entries stay.')}</p></fieldset>` : ''}
+    ${h ? '' : `<fieldset><legend>${tr('What are you tracking?')}</legend>${seg('type', { check: tr('Done / not done'), count: tr('Amount'), time: tr('Time (timer)'), tally: tr('Just counting'), bad: tr('Bad habit'), run: tr('Long timer') }, v.type).replace('seg', 'seg wrap')}<p class="hint" id="type-hint"></p></fieldset>`}
     <fieldset data-if="run"><legend>${tr('Number of runs')}</legend>${seg('better', { less: tr('Fewer is better'), more: tr('More is better') }, v.more ? 'more' : 'less').replace('seg', 'seg wrap')}<p class="hint" id="better-hint"></p></fieldset>
     <fieldset data-if="plan"><legend>${tr('How often?')}</legend>${h && yearly ? tr('<p class="muted">Yearly goal</p><input type="hidden" name="freq" value="yearly">')
       : seg('freq', { daily: tr('Every day'), days: tr('Selected days'), weekly: tr('X times a week'), monthly: tr('X times a month'), ...(h ? {} : { yearly: tr('Yearly goal') }) }, p.freq).replace('seg', 'seg wrap')}
@@ -65,7 +66,7 @@ export function openEditor(h) {
   let opId = uuid(); // the same when retried after a dropped connection, so the habit isn't saved twice
   const get = () => {
     const x = Object.fromEntries(new FormData(f));
-    return { ...x, type: h?.type || x.type, target: +x.target, step: +x.step, year: +x.year, start: toIso(x.start_date) };
+    return { ...x, type: x.type || h.type, target: +x.target, step: +x.step, year: +x.year, start: toIso(x.start_date) };
   };
   // a yearly goal only makes sense with an amount or time, and it has to start in the chosen year
   const startFor = x => { const a = `${x.year}-01-01`; return h ? x.start : x.start < a || x.start > `${x.year}-12-31` ? a : x.start; };
@@ -74,15 +75,15 @@ export function openEditor(h) {
     if (e?.target.name === 'freq' && x.freq === 'yearly' && x.type === 'check') { f.type.value = 'count'; x = get(); }
     if (e?.target.name === 'type' && x.type === 'check' && x.freq === 'yearly') { f.freq.value = 'daily'; x = get(); }
     if (e?.target.name === 'type' && x.type === 'time' && !f.step.value) f.step.value = 10;
-    if (e?.target.name === 'type') f.visible.checked = x.type !== 'bad'; // bad habits are hidden by default
+    if (!h && e?.target.name === 'type') f.visible.checked = x.type !== 'bad'; // bad habits are hidden by default
     const tracked = L.isTracked(x), plain = x.type === 'check' || x.type === 'run';
-    if (e?.target.name === 'type' && x.type === 'bad') { if (!f.step.value) f.step.value = 1; if (!f.unit.value) f.unit.value = tr('pcs'); }
+    if (!h && e?.target.name === 'type' && L.isLogged(x)) { if (!f.step.value) f.step.value = 1; if (!f.unit.value) f.unit.value = tr('pcs'); }
     if (tracked && x.freq === 'yearly') { f.freq.value = 'daily'; x = get(); }
     f.querySelectorAll('[data-if]').forEach(el => { const k = el.dataset.if; el.hidden = k === 'amount' ? plain : k === 'plan' ? tracked : k === 'run' ? x.type !== 'run' : k !== x.freq; });
     $('#target-field', f).hidden = tracked;
     $('#better-hint', f).textContent = x.better === 'more' ? tr('Every new run is a plus, e.g. sauna or fasting.') : tr('Every ended run breaks a good streak, e.g. days without alcohol.');
     const hint = $('#type-hint', f);
-    if (hint) hint.textContent = { check: tr("One tap and it's done."), count: tr('E.g. water, kilometers, push-ups.'), time: tr('E.g. reading in minutes, with a timer.'), bad: tr("E.g. cigarettes, beer. Every entry has a time and you see how long it's been since the last one."), run: tr('E.g. days without alcohol. You press start, the timer runs until you stop it, and the runs form a ranking.') }[x.type];
+    if (hint) hint.textContent = { check: tr("One tap and it's done."), count: tr('E.g. water, kilometers, push-ups.'), time: tr('E.g. reading in minutes, with a timer.'), tally: tr('E.g. coffees. No goal and no score: only how many, at what time and how it compares.'), bad: tr("E.g. cigarettes, beer. Every entry has a time and you see how long it's been since the last one."), run: tr('E.g. days without alcohol. You press start, the timer runs until you stop it, and the runs form a ranking.') }[x.type];
     $('#unit-field', f).hidden = x.type === 'time';
     f.target.required = !plain && !tracked;
     f.step.required = !plain;

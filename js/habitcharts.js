@@ -1,4 +1,4 @@
-// Charts of regular and bad habits: today against a usual day, clock, gaps, streaks, months, records and connections.
+// Charts of regular habits, bad habits and counts: today against a usual day, clock, gaps, streaks, months, records and connections.
 import { state } from './store.js';
 import * as L from './logic.js';
 import { esc, num, pct, plural, amount, chart, bar, date, longDate, duration, moment, time, pickers, DAYS, DAYS_LONG, PERIODS } from './ui.js';
@@ -22,21 +22,21 @@ export const axisFmt = (h, max) => h.type === 'time' && max >= 300 ? v => num(v 
 
 const startHour = () => state.prefs.day_start || 0;
 /** Minute of the day counted from the configured start of the day. */
-const minuteOf = ms => { const d = new Date(ms); return (d.getHours() * 60 + d.getMinutes() - startHour() * 60 + DAYMIN) % DAYMIN; };
-const clock = m => { const x = (Math.round(m) + startHour() * 60) % DAYMIN; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+export const minuteOf = ms => { const d = new Date(ms); return (d.getHours() * 60 + d.getMinutes() - startHour() * 60 + DAYMIN) % DAYMIN; };
+export const clock = m => { const x = (Math.round(m) + startHour() * 60) % DAYMIN; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 
 /** Shared data of a habit: the total of each day and the timed entries. */
 function facts(h, t) {
-  const bad = h.type === 'bad', first = bad ? Math.min(h.start, h.events[0]?.day ?? h.start) : L.firstDay(h);
-  const rows = bad ? h.events.map(e => ({ day: e.day, at: e.at, amount: e.amount })) : L.dayLog(h, state.sessions, first, t);
+  const log = L.isLogged(h), first = log ? Math.min(h.start, h.events[0]?.day ?? h.start) : L.firstDay(h);
+  const rows = log ? h.events.map(e => ({ day: e.day, at: e.at, amount: e.amount })) : L.dayLog(h, state.sessions, first, t);
   const timed = rows.filter(r => r.at != null).sort((a, b) => a.at - b.at), sums = new Map(), byDay = new Map();
-  if (bad) for (const r of rows) sums.set(r.day, (sums.get(r.day) || 0) + r.amount);
+  if (log) for (const r of rows) sums.set(r.day, (sums.get(r.day) || 0) + r.amount);
   else for (const [n, e] of h.entries) if (n >= first && n <= t) sums.set(n, e.value);
   for (const r of timed) byDay.has(r.day) ? byDay.get(r.day).push(r) : byDay.set(r.day, [r]);
   const loose = new Set(rows.filter(r => r.at == null).map(r => r.day)); // days with an amount but no time
   // the first day may have started halfway through, so it is compared only when there are no other days
   const from = first + 1 < t ? first + 1 : first;
-  return { h, t, bad, first, from, timed, byDay, loose, count: t - first + 1, value: n => sums.get(n) || 0, active: n => bad || n < h.start || (!!L.planOn(h, n) && !L.entry(h, n).skipped) };
+  return { h, t, log, gaps: h.type === 'bad', first, from, timed, byDay, loose, count: t - first + 1, value: n => sums.get(n) || 0, active: n => log || n < h.start || (!!L.planOn(h, n) && !L.entry(h, n).skipped) };
 }
 export const range = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
 
@@ -162,7 +162,7 @@ function rolling(f, a) {
   if (f.h.type === 'check' || end - f.first < 13) return '';
   const list = range(Math.min(from, end - 6), end), W = width(true), H = 240, left = 48, right = 14, top = 14, bottom = 26;
   const avg = n => { const d = range(Math.max(f.first, n - 6), n); return mean(d.map(f.value)); };
-  const p = !f.bad && L.planOn(f.h, f.t), goal = p && p.freq === 'daily' ? p.target : 0;
+  const p = !f.log && L.planOn(f.h, f.t), goal = p && p.freq === 'daily' ? p.target : 0;
   const sorted = list.map(f.value).sort((x, y) => x - y), peak = Math.max(1, goal, ...list.map(avg), sorted[Math.floor(sorted.length * .98)]), step = stepOf(f.h, peak), roof = Math.ceil(peak / step) * step, fmt = axisFmt(f.h, roof);
   const x = n => left + (W - left - right) * (n - list[0]) / Math.max(1, list.length - 1), y = v => top + (H - top - bottom) * (1 - Math.min(v, roof) / roof);
   let g = '';
@@ -216,9 +216,9 @@ from the start of the month: ${check ? days(q.s) : show(f.h, round(q.s))}` });
 
 /** 100% bars: weeks or, with a longer history, months. */
 function shares(f, wide) {
-  const { h, t } = f, last = f.bad ? t - 1 : t, a = f.bad ? f.from : f.first;
+  const { h, t } = f, last = f.log ? t - 1 : t, a = f.log ? f.from : f.first;
   let names, colors, slot;
-  if (f.bad) {
+  if (f.log) {
     const top = Math.max(...range(a, last).map(f.value));
     if (!(top > 0)) return '';
     const step = Math.max(top > 4 ? 1 : .5, nice(top / 4)), k = Math.min(4, Math.ceil(top / step)), whole = f.timed.every(r => Number.isInteger(r.amount)) && step >= 1;
@@ -230,14 +230,14 @@ function shares(f, wide) {
     colors = (h.type === 'check' ? [0, 3] : [0, 2, 3, 5]).map(i => BAND_COLORS[i]);
     slot = n => { const v = L.entry(h, n).value, goal = L.planOn(h, n).target; return h.type === 'check' ? +L.isDone(h, n) : L.isDone(h, n) ? (v >= goal * 1.5 ? 3 : 2) : v > 0 ? 1 : 0; };
   }
-  const list = range(a, last).filter(n => f.bad || (L.isDue(h, n) && !L.entry(h, n).skipped && (n < t || L.isDone(h, n))));
+  const list = range(a, last).filter(n => f.log || (L.isDue(h, n) && !L.entry(h, n).skipped && (n < t || L.isDone(h, n))));
   if (list.length < 7) return '';
   const weekly = last - a < 70, of = n => weekly ? L.monday(n) : L.firstOfMonth(L.yearOf(n), L.monthOf(n)), rows = new Map();
   for (const n of list) { const k = of(n), r = rows.get(k) || Array(names.length).fill(0); r[slot(n)]++; rows.set(k, r); }
   const out = [...rows].slice(-10).reverse().map(([k, counts]) => ({ name: weekly ? date(k) : date(k).slice(0, 7), long: weekly ? `${date(k)} – ${date(k + 6)}` : date(k).slice(0, 7), strong: k === of(t), counts }));
   // parts that never occurred would only clutter the legend
   const used = names.map((_, i) => i).filter(i => out.some(r => r.counts[i])), only = l => used.map(i => l[i]);
-  return card(f.bad ? tr('Lighter and heavier days') : tr('How the goal is going'), `${f.bad ? tr`Share of days by amount${h.unit ? ` (${esc(h.unit)})` : ''}` : tr('Share of days by result')}, ${weekly ? tr('week by week') : tr('month by month')}`,
+  return card(f.log ? tr('Lighter and heavier days') : tr('How the goal is going'), `${f.log ? tr`Share of days by amount${h.unit ? ` (${esc(h.unit)})` : ''}` : tr('Share of days by result')}, ${weekly ? tr('week by week') : tr('month by month')}`,
     stacked(out.map(r => ({ ...r, counts: only(r.counts) })), only(names), only(colors), tr('Share of days in each period'), { wide, left: weekly ? 82 : 62, total: tr('Days') }), wide ? 'wide' : '');
 }
 
@@ -286,12 +286,12 @@ function best(list, value, sign = 1) { return list.length ? list.reduce((m, n) =
 
 function records(f, wide) {
   const { h, t } = f, out = [], full = range(f.from, t - 1);
-  if (f.bad) {
+  if (f.log) {
     if (!full.length) return '';
     const min = best(full, f.value, -1), max = best(range(f.first, t), f.value), withFirst = full.filter(n => f.byDay.has(n)), late = best(withFirst, n => minuteOf(f.byDay.get(n)[0].at));
     if (full.length > 1) out.push(facet(tr('Lightest day'), esc(show(h, f.value(min))), longDate(min)));
     out.push(facet(tr('Heaviest day'), esc(show(h, f.value(max))), longDate(max)));
-    const g = f.timed.slice(1).map((r, i) => [f.timed[i].at, r.at]).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
+    const g = f.gaps && f.timed.slice(1).map((r, i) => [f.timed[i].at, r.at]).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
     if (g) out.push(facet(tr('Longest gap'), dur(g[1] - g[0]), `${moment(g[0])} – ${moment(g[1])}`));
     if (withFirst.length > 2) out.push(facet(tr('Latest first entry'), time(f.byDay.get(late)[0].at), longDate(late)));
     // the most within 60 minutes
@@ -320,13 +320,13 @@ const NEED = 14, SIDE = 5;
 /** Pairs "on days with A versus without A" whose difference is too large to be chance (Welch's test). one = only the influence on this habit. */
 function links(habits, t, one = null) {
   const list = habits.filter(h => h.type !== 'run' && !(h.archived) && !L.isGoal(h)).map(h => facts(h, t)), out = [];
-  const did = f => n => f.bad ? f.value(n) > 0 : L.isDone(f.h, n), known = (f, n) => n >= f.from && (f.bad || (L.planOn(f.h, n) && !L.entry(f.h, n).skipped && (L.isDue(f.h, n) || L.planOn(f.h, n).freq !== 'days')));
+  const did = f => n => f.log ? f.value(n) > 0 : L.isDone(f.h, n), known = (f, n) => n >= f.from && (f.log || (L.planOn(f.h, n) && !L.entry(f.h, n).skipped && (L.isDue(f.h, n) || L.planOn(f.h, n).freq !== 'days')));
   for (const b of list) {
     if (one && b.h !== one) continue;
     for (const a of list) {
       if (a === b) continue;
       const yes = [], no = [];
-      for (let n = Math.max(a.from, b.from, t - 180); n < t; n++) if (known(a, n) && known(b, n)) (did(a)(n) ? yes : no).push(b.bad ? b.value(n) : +L.isDone(b.h, n));
+      for (let n = Math.max(a.from, b.from, t - 180); n < t; n++) if (known(a, n) && known(b, n)) (did(a)(n) ? yes : no).push(b.log ? b.value(n) : +L.isDone(b.h, n));
       if (yes.length < SIDE || no.length < SIDE || yes.length + no.length < NEED) continue;
       const m1 = mean(yes), m0 = mean(no), v = (l, m) => l.reduce((s, x) => s + (x - m) ** 2, 0) / (l.length - 1), se = Math.sqrt(v(yes, m1) / yes.length + v(no, m0) / no.length), z = se ? Math.abs(m1 - m0) / se : m1 === m0 ? 0 : 9;
       if (z >= 3.2) out.push({ a, b, m1, m0, z, yes: yes.length, no: no.length });
@@ -340,11 +340,11 @@ function links(habits, t, one = null) {
 export function linkCard(habits, t, one = null) {
   const found = links(habits, t, one);
   if (!found.length) return '';
-  const val = (l, v) => l.b.bad ? esc(show(l.b.h, round(v))) : pct(v);
+  const val = (l, v) => l.b.log ? esc(show(l.b.h, round(v))) : pct(v);
   return card(tr('Connections'), tr('Differences that are hard to call a coincidence. They show what goes together, not what causes what.'), `<ul class="links">${found.map(l => {
     const top = Math.max(l.m1, l.m0), name = `${esc(l.a.h.icon)} ${esc(l.a.h.name)}`;
     const row = (label, v, n) => `<div><small>${label} (${days(n)})</small>${bar(top ? v / top : 0)}<b>${val(l, v)}</b></div>`;
-    return `<li style="--hc:${l.b.h.color}"><p><b class="white">${esc(l.b.h.icon)} ${esc(l.b.h.name)}</b> ${l.b.bad ? tr('per day') : tr('done|rate')}</p>${row(tr`days with: ${name}`, l.m1, l.yes)}${row(tr`days without: ${name}`, l.m0, l.no)}</li>`;
+    return `<li style="--hc:${l.b.h.color}"><p><b class="white">${esc(l.b.h.icon)} ${esc(l.b.h.name)}</b> ${l.b.log ? tr('per day') : tr('done|rate')}</p>${row(tr`days with: ${name}`, l.m1, l.yes)}${row(tr`days without: ${name}`, l.m0, l.no)}</li>`;
   }).join('')}</ul>`, 'wide');
 }
 
@@ -353,11 +353,11 @@ export function mosaic(habits, t) {
   const n = small() ? 14 : 30, list = habits.filter(h => h.type !== 'run' && !h.archived), cols = range(t - n + 1, t);
   if (list.length < 2) return '';
   const cell = (f, d) => {
-    if (d < f.first || (!f.bad && !L.planOn(f.h, d))) return '<i class="none"></i>';
-    const e = f.bad ? null : L.entry(f.h, d), v = f.value(d), p = f.bad ? v / f.top : L.isGoal(f.h) ? v / L.dayShare(f.h, d) : L.progress(f.h, d), off = e?.skipped || (!f.bad && !v && !L.isDue(f.h, d));
+    if (d < f.first || (!f.log && !L.planOn(f.h, d))) return '<i class="none"></i>';
+    const e = f.log ? null : L.entry(f.h, d), v = f.value(d), p = f.log ? v / f.top : L.isGoal(f.h) ? v / L.dayShare(f.h, d) : L.progress(f.h, d), off = e?.skipped || (!f.log && !v && !L.isDue(f.h, d));
     return `<i class="${off ? 'none' : `l${p <= 0 ? 0 : p >= 1 ? 4 : p >= .67 ? 3 : p >= .34 ? 2 : 1}`}" data-tip="${esc(`${f.h.name}\n${longDate(d)}\n${e?.skipped ? tr('skipped') : f.h.type === 'check' ? (v ? tr('done') : off ? tr('day off') : tr('not done')) : show(f.h, round(v))}`)}"></i>`;
   };
-  return card(tr('Mosaic'), tr`The last ${days(n)}, habit by habit. The stronger the color, the closer to the goal, and for bad habits: the more there was.` + (list.some(L.isGoal) ? ' ' + tr('For a yearly goal, the full color is its share for one day.') : ''), `<div class="mosaic" style="--n:${n}">${list.map(h => {
+  return card(tr('Mosaic'), tr`The last ${days(n)}, habit by habit. The stronger the color, the closer to the goal, and for bad habits and counting: the more there was.` + (list.some(L.isGoal) ? ' ' + tr('For a yearly goal, the full color is its share for one day.') : ''), `<div class="mosaic" style="--n:${n}">${list.map(h => {
     const f = facts(h, t); f.top = Math.max(1e-9, ...cols.map(f.value));
     return `<a href="#statistics/${h.id}"><span class="emoji">${esc(h.icon)}</span><span class="name">${esc(h.name)}</span></a><div style="--hc:${h.color}">${cols.map(d => cell(f, d)).join('')}</div>`;
   }).join('')}</div><p class="keys spread"><span>${date(cols[0])}</span><span>${date(t)}</span></p>`, 'wide');
@@ -375,8 +375,8 @@ export function pack(makers) {
 function upcoming(f, others) {
   const list = [], add = (name, day) => { if (day > f.t) list.push([name, day]); };
   if (f.timed.length) add(tr('Week at a glance'), f.first + 7);
-  const goal = !f.bad && L.isGoal(f.h);
-  if (f.bad) add(tr('Lighter and heavier days'), f.first + 8);
+  const goal = !f.log && L.isGoal(f.h);
+  if (f.log) add(tr('Lighter and heavier days'), f.first + 8);
   else if (L.planOn(f.h, f.t)?.freq === 'daily') add(tr('How the goal is going'), f.first + 7);
   if (f.h.type !== 'check') add('Trend', f.first + 14);
   if (L.firstOfMonth(L.yearOf(f.t), L.monthOf(f.t)) <= f.first) add(tr('Race of the months'), L.firstOfMonth(L.yearOf(f.t), L.monthOf(f.t) + 1));
@@ -387,9 +387,9 @@ function upcoming(f, others) {
 
 /** Set for a single habit; a = start of the chosen range, own = cards the view already had. */
 export function habitCharts(h, t, a, own = []) {
-  const f = facts(h, t), goal = !f.bad && L.isGoal(h), timed = !f.bad && h.type === 'check' ? null : f;
+  const f = facts(h, t), goal = !f.log && L.isGoal(h), timed = !f.log && h.type === 'check' ? null : f;
   return {
-    top: pack([...own, w => timed ? todayCurve(f, w) : '', w => f.bad ? '' : landscape(f, a, w), w => records(f, w)]) + (timed ? dayAxis(f) + weekMap(f) : ''),
-    more: pack([w => f.bad ? gapSpread(f, w) : '', w => f.bad ? gapTrend(f, w) : '', w => goal ? '' : shares(f, w), w => monthRace(f, w)]) + rolling(f, a) + linkCard(state.habits, t, h) + upcoming(f, state.habits.some(x => x !== h && x.type !== 'run' && !x.archived)),
+    top: pack([...own, w => timed ? todayCurve(f, w) : '', w => f.log ? '' : landscape(f, a, w), w => records(f, w)]) + (timed ? dayAxis(f) + weekMap(f) : ''),
+    more: pack([w => f.gaps ? gapSpread(f, w) : '', w => f.gaps ? gapTrend(f, w) : '', w => goal ? '' : shares(f, w), w => monthRace(f, w)]) + rolling(f, a) + linkCard(state.habits, t, h) + upcoming(f, state.habits.some(x => x !== h && x.type !== 'run' && !x.archived)),
   };
 }

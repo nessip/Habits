@@ -10,6 +10,7 @@ The interface is available in **English and Polish**.
 
 - **Different kinds of habits.** Done or not done, an amount (glasses, kilometres, push-ups), or time with a timer that keeps counting after you close the app.
 - **Daily, weekly, monthly and yearly goals.** With a yearly goal, such as cycling 1000 km, you see what this month requires and whether you are ahead of the plan or behind it.
+- **Just counting.** Log things that have no goal, such as coffees, and see daily and monthly averages, times of day and how today, this week, month and year compare with the previous ones.
 - **Bad habits and long timers.** Track the time since your last cigarette or count the days without coffee: when it last happened, how often it happens and how far you are from your record.
 - **Statistics that grow with your history.** One tap on a habit opens them. Streaks, records, a calendar heatmap, trends, year-over-year comparison and links between habits.
 - **Two looks.** Classic with colorful tiles, or technical with a table, thin lines and hatched charts. Choose one in Settings.
@@ -79,7 +80,7 @@ The code is written in English. The Polish texts are in `js/pl.js` and `lib/pl.p
 - A skipped day doesn't break a streak.
 - For a yearly goal, whatever is missing is spread evenly over the remaining months. Get ahead and later months ask for less, fall behind and they ask for more.
 - Changing a goal applies from today, unless you choose to apply it to the whole history.
-- Bad habits and long timers don't count towards the daily score. Bad habits are hidden from the main screen by default.
+- Counts without a goal, bad habits and long timers don't count towards the daily score. A bad habit can be turned into a count, or back, without losing entries. Bad habits are hidden from the main screen by default.
 - Charts appear once there is enough data for them. A habit's statistics show which ones are coming next, and when.
 
 ## Project structure

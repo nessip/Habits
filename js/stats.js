@@ -52,7 +52,7 @@ function cellAll(habits, n) {
 /** A stronger day (three quarters of the days are weaker): the full color for days without a goal. */
 const usual = h => { const v = [...h.entries.values()].map(e => e.value).filter(Boolean).sort((a, b) => a - b); return v[Math.floor(v.length * .75)] || 1; };
 function cellFor(h, n) {
-  if (h.type === 'bad') {
+  if (L.isLogged(h)) {
     if (n < h.start && n < (h.events[0]?.day ?? n)) return { level: -1, tip: tr('no entries') };
     const v = L.eventSum(h, n, n);
     return { level: v ? Math.max(1, level(v / (h.peak ??= Math.max(...h.events.map(e => L.eventSum(h, e.day, e.day)))))) : 0, tip: amount(h, v) };
@@ -111,7 +111,7 @@ function habitButtons(h) {
 function filters(one) {
   const tracked = one && L.isTracked(one);
   return `<div class="statshead"><div class="title">${one && fromHome() ? `<a class="round" href="#today" aria-label="${tr('Back to the main screen')}">${icon('left')}</a>` : ''}<h1>${tr('Statistics')}</h1>${one ? habitButtons(one) : ''}</div><div class="filters"><select data-act-change="stat-habit" aria-label="${tr('Habit')}"><option value="">${tr('All habits')}</option>${state.habits.map(h => `<option value="${h.id}" ${h === one ? 'selected' : ''}>${esc(h.icon)} ${esc(h.name)}${h.archived ? tr(' (archive)') : ''}</option>`).join('')}</select>
-    ${tracked ? (one.type === 'bad' ? groupButtons() : '') : `<div class="seg" role="group" aria-label="${tr('Range')}">${Object.entries(RANGES).sort((x, y) => (+x[0] || 1e9) - (+y[0] || 1e9)).map(([k, n]) => `<button data-act="range" data-r="${k}" aria-pressed="${+k === range}">${n}</button>`).join('')}</div>`}</div></div>`;
+    ${tracked ? (L.isLogged(one) ? groupButtons() : '') : `<div class="seg" role="group" aria-label="${tr('Range')}">${Object.entries(RANGES).sort((x, y) => (+x[0] || 1e9) - (+y[0] || 1e9)).map(([k, n]) => `<button data-act="range" data-r="${k}" aria-pressed="${+k === range}">${n}</button>`).join('')}</div>`}</div></div>`;
 }
 
 function trend(habits, a, t) {

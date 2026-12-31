@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS {habits} (
   name VARCHAR(80) NOT NULL,
   icon VARCHAR(32) NOT NULL,
   color CHAR(7) NOT NULL,
-  type ENUM('check','count','time','bad','run') NOT NULL,
+  type ENUM('check','count','time','bad','run','tally') NOT NULL,
   unit VARCHAR(16) NOT NULL DEFAULT '',
   step DECIMAL(10,2) NOT NULL DEFAULT 1,
   start_date DATE NOT NULL,
@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS {timer} (
   FOREIGN KEY (habit_id) REFERENCES {habits} (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Every event of a bad habit and every addition to a habit with an amount or time (the day total is in entries).
+-- Every event of a bad habit or a count without a goal (tally), and every addition to a habit with an amount or time (the day total is in entries).
 -- at = UNIX milliseconds, amount = 0 means deleted.
 CREATE TABLE IF NOT EXISTS {events} (
   habit_id INT UNSIGNED NOT NULL,

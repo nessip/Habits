@@ -82,7 +82,7 @@ function todayView() {
     return `<button data-act="day" data-day="${d}" ${d === n ? 'aria-current="date"' : ''} ${d > t ? 'disabled' : ''} aria-label="${esc(longDate(d))}"><small>${DAYS[i]}</small>${ring(score, 44, 5, `<b>${L.utc(d).getUTCDate()}</b>`)}</button>`;
   }).join('');
   const title = n === t ? tr('Today') : n === t - 1 ? tr('Yesterday') : DAYS_LONG[L.weekday(n)].replace(/^./, c => c.toUpperCase());
-  const tiles = habits.filter(h => h.type === 'run' ? n === t : h.type === 'bad' ? n >= h.start || L.eventSum(h, n, n) > 0 : L.planOn(h, n));
+  const tiles = habits.filter(h => h.type === 'run' ? n === t : L.isLogged(h) ? n >= h.start || L.eventSum(h, n, n) > 0 : L.planOn(h, n));
   const hidden = tiles.filter(h => h.hidden), shown = tiles.filter(h => revealed || !h.hidden);
   const upcoming = habits.filter(h => h.start > t && !L.isTracked(h) && (revealed || !h.hidden));
   const names = s.left.filter(h => revealed || !h.hidden).map(h => h.name), secret = s.left.length - names.length;
@@ -110,9 +110,9 @@ function strip(h, n) {
   let v;
   if (h.type === 'run') { const r = h.runs.slice(-30).map(r => (r.ended ?? Date.now()) - r.started), m = Math.max(...r, 1); v = r.map(x => x / m); }
   else {
-    const days = Array.from({ length: 30 }, (_, i) => n - 29 + i), raw = days.map(d => h.type === 'bad' ? L.eventSum(h, d, d) : L.entry(h, d).value);
+    const days = Array.from({ length: 30 }, (_, i) => n - 29 + i), raw = days.map(d => L.isLogged(h) ? L.eventSum(h, d, d) : L.entry(h, d).value);
     const top = Math.max(...raw, 1e-9);
-    v = raw.map((x, i) => h.type !== 'bad' && !L.isGoal(h) ? L.progress(h, days[i]) : x / top);
+    v = raw.map((x, i) => !L.isLogged(h) && !L.isGoal(h) ? L.progress(h, days[i]) : x / top);
   }
   return `<span class="strip" aria-hidden="true">${v.map(x => `<i style="--v:${x.toFixed(2)}"></i>`).join('')}</span>`;
 }
@@ -333,6 +333,7 @@ function tick() {
 
 export function planText(h, n = today()) {
   if (h.type === 'bad') return tr('bad habit, entries with time');
+  if (h.type === 'tally') return tr('just counting, no goal');
   if (h.type === 'run') return tr('long timer');
   const p = L.planOn(h, n) || h.plans.findLast(x => x.active) || h.plans[0];
   const goal = h.type === 'check' ? '' : amount(h, p.target);

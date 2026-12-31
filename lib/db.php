@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/lang.php';
 
-const SCHEMA_VERSION = 8; // version 6 added the column habits.past_years, which is no longer used
+const SCHEMA_VERSION = 9; // version 6 added the column habits.past_years, which is no longer used
 const CONFIG_FILE = __DIR__ . '/../config.php';
 
 /** An error whose message can be shown to the user. */
@@ -79,7 +79,7 @@ function migrate(): void
     }
     if ((int)setting('schema') < SCHEMA_VERSION) {
         create_schema(db(), config()['db_prefix'] ?? 'hb_'); // adds missing tables
-        q("ALTER TABLE {habits} MODIFY type ENUM('check','count','time','bad','run') NOT NULL");
+        q("ALTER TABLE {habits} MODIFY type ENUM('check','count','time','bad','run','tally') NOT NULL");
         q("ALTER TABLE {plans} MODIFY freq ENUM('daily','days','weekly','yearly','monthly') NOT NULL");
         if (!q("SHOW COLUMNS FROM {habits} LIKE 'hidden'")->fetch()) {
             q('ALTER TABLE {habits} ADD hidden TINYINT(1) NOT NULL DEFAULT 0');

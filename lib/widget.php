@@ -25,14 +25,14 @@ function widget(array $in): array
 function widget_add(array $h, string $day, $opId): string
 {
     $id = (int)$h['id'];
-    if ($h['archived'] || $h['type'] === 'run' || ($h['type'] !== 'bad' && !widget_plan($h, $day))) {
+    if ($h['archived'] || $h['type'] === 'run' || (!in_array($h['type'], LOGGED, true) && !widget_plan($h, $day))) {
         throw new AppError("This habit can't be added from the widget now.");
     }
     $at = (int)(microtime(true) * 1000);
     $step = (float)$h['step'];
     $op = match ($h['type']) {
         'check' => ['t' => 'entry.set', 'value' => 1],
-        'bad'   => ['t' => 'event.add', 'at' => $at, 'amount' => $step],
+        'bad', 'tally' => ['t' => 'event.add', 'at' => $at, 'amount' => $step],
         default => ['t' => 'entry.add', 'at' => $at, 'delta' => $step],
     };
     // the same id in a repeated request won't add the entry twice
@@ -51,15 +51,22 @@ function widget_plan(array $h, string $day): ?array
     return $p && $p['active'] ? $p : null;
 }
 
+function widget_events(int $habit, string $day): float
+{
+    return (float)q('SELECT COALESCE(SUM(amount), 0) FROM {events} WHERE habit_id = ? AND day = ?', [$habit, $day])->fetchColumn();
+}
+
 function widget_tile(array $h, string $day): ?array
 {
     $id = (int)$h['id'];
     $tile = ['id' => $id, 'name' => $h['name'], 'icon' => $h['icon'], 'color' => $h['color'], 'type' => $h['type'],
              'unit' => $h['unit'], 'step' => (float)$h['step'], 'hidden' => (bool)$h['hidden']];
+    if ($h['type'] === 'tally') { // the script on the phone shows a bad habit without "last" as today's amount alone
+        return ['type' => 'bad', 'value' => widget_events($id, $day), 'last' => null] + $tile;
+    }
     if ($h['type'] === 'bad') {
-        $today = (float)q('SELECT COALESCE(SUM(amount), 0) FROM {events} WHERE habit_id = ? AND day = ?', [$id, $day])->fetchColumn();
         $last = q('SELECT MAX(at) FROM {events} WHERE habit_id = ? AND amount > 0', [$id])->fetchColumn();
-        return $tile + ['value' => $today, 'last' => $last ? (int)$last : null];
+        return $tile + ['value' => widget_events($id, $day), 'last' => $last ? (int)$last : null];
     }
     $plan = widget_plan($h, $day);
     if (!$plan) {

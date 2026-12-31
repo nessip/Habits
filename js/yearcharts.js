@@ -8,7 +8,7 @@ import { tr } from './i18n.js';
 
 function yearsOf(h, t) {
   const sums = new Map(), put = (n, v) => { if (v && n <= t) sums.set(n, (sums.get(n) || 0) + v); };
-  if (h.type === 'bad') for (const e of h.events) put(e.day, e.amount);
+  if (L.isLogged(h)) for (const e of h.events) put(e.day, e.amount);
   else for (const [n, e] of h.entries) put(n, h.type === 'check' ? +L.isDone(h, n) : e.value);
   const first = Math.min(L.yearOf(h.start), ...[...sums.keys()].map(L.yearOf)), last = L.yearOf(t);
   const start = Math.min(h.start, ...sums.keys());
@@ -16,7 +16,7 @@ function yearsOf(h, t) {
     const a = Math.max(start, L.firstOfMonth(y, 0)), b = Math.min(t, L.firstOfMonth(y + 1, 0) - 1), months = Array(12).fill(0), cum = [];
     let total = 0;
     for (let n = a; n <= b; n++) { const v = sums.get(n) || 0; total += v; months[L.monthOf(n)] += v; cum.push(total); }
-    const g = h.type === 'bad' ? null : L.goalInfo(h, b);
+    const g = L.isLogged(h) ? null : L.goalInfo(h, b);
     return { y, a, b, total, months, cum, live: y === last, goal: g && a >= g.first ? g.target : 0 };
   });
 }
@@ -24,11 +24,11 @@ function yearsOf(h, t) {
 const word = (h, v) => h.type === 'check' ? `${num(round(v), 1)}×` : show(h, round(v));
 
 function yearList(h, all) {
-  const peak = Math.max(...all.map(r => Math.max(r.total, r.goal))), bad = h.type === 'bad';
+  const peak = Math.max(...all.map(r => Math.max(r.total, r.goal))), log = L.isLogged(h);
   const rows = all.map((r, i) => {
     const prev = all[i - 1], note = [], diff = prev ? r.total - prev.total : 0;
     if (prev?.total && (!r.live || diff >= 0)) note.push(tr`${diff < 0 ? '−' : '+'}${esc(word(h, Math.abs(diff)))} (${diff < 0 ? '−' : '+'}${num(Math.abs(diff / prev.total * 100), Math.abs(diff / prev.total) < .1 ? 1 : 0)}%) vs ${prev.y}`);
-    else if (prev?.total && !bad) note.push(tr`${esc(word(h, -diff))} short of ${prev.y}`);
+    else if (prev?.total && !log) note.push(tr`${esc(word(h, -diff))} short of ${prev.y}`);
     if (r.live && prev && prev.cum.length && prev.a <= L.firstOfMonth(prev.y, 0) + (r.b - L.firstOfMonth(r.y, 0))) {
       const then = prev.cum[Math.min(prev.cum.length - 1, r.b - L.firstOfMonth(r.y, 0) - (prev.a - L.firstOfMonth(prev.y, 0)))];
       note.push(tr`a year earlier up to this day: ${esc(word(h, then))}`);

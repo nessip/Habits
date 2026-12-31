@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 
-const TYPES = ['check', 'count', 'time', 'bad', 'run']; // bad = bad habit, run = long timer
+const TYPES = ['check', 'count', 'time', 'bad', 'run', 'tally']; // bad = bad habit, run = long timer, tally = only counting, without a goal
+const LOGGED = ['bad', 'tally']; // stored as events alone, so one can be turned into the other
 const DEFAULT_PREFS = ['day_start' => 0, 'sound' => true, 'wake' => true, 'notify' => false, 'lang' => 'pl', 'design' => 'classic']; // the installer sets lang; databases from before the language choice were in Polish
 
 function prefs(): array
@@ -64,7 +65,7 @@ function v_habit($id): array
 
 function v_plan(array $p, string $type): array
 {
-    if ($type === 'bad' || $type === 'run') { // no goal and no schedule
+    if ($type === 'run' || in_array($type, LOGGED, true)) { // no goal and no schedule
         return ['target' => 1.0, 'freq' => 'daily', 'days' => 127, 'per_week' => 7];
     }
     $freq = v_enum($p['freq'] ?? null, ['daily', 'days', 'weekly', 'monthly', 'yearly'], 'frequency');
@@ -193,10 +194,10 @@ function v_loose_ms($v): int
     return v_int($v, 946684800000, (time() + 86400) * 1000, 'date and time');
 }
 
-function v_typed($id, string $type): int
+function v_typed($id, string ...$types): int
 {
     $h = v_habit($id);
-    if ($h['type'] !== $type) {
+    if (!in_array($h['type'], $types, true)) {
         throw new AppError("This operation doesn't fit this habit.");
     }
     return (int)$h['id'];
@@ -269,7 +270,7 @@ function apply_op(array $op, int $rev): void
         case 'event.add':
             q('INSERT INTO {events} (habit_id, at, day, amount, rev) VALUES (?,?,?,?,?)
                ON DUPLICATE KEY UPDATE day=VALUES(day), amount=VALUES(amount), rev=VALUES(rev)',
-              [v_typed($op['h'] ?? null, 'bad'), v_ms($op['at'] ?? null), v_day($op['day'] ?? null),
+              [v_typed($op['h'] ?? null, ...LOGGED), v_ms($op['at'] ?? null), v_day($op['day'] ?? null),
                v_num($op['amount'] ?? null, 0.01, 9999999, 'amount'), $rev]);
             break;
 
@@ -279,7 +280,7 @@ function apply_op(array $op, int $rev): void
             $e = q('SELECT day, amount FROM {events} WHERE habit_id = ? AND at = ? AND amount > 0', [$h['id'], $at])->fetch();
             if ($e) {
                 q('UPDATE {events} SET amount = 0, rev = ? WHERE habit_id = ? AND at = ?', [$rev, $h['id'], $at]);
-                if ($h['type'] !== 'bad') { // the day total drops together with the entry
+                if (!in_array($h['type'], LOGGED, true)) { // the day total drops together with the entry
                     add_value((int)$h['id'], $e['day'], -(float)$e['amount'], $rev);
                 }
             }
@@ -386,6 +387,9 @@ function save_habit(array $op): void
     $today = v_day($op['day'] ?? null);
     $old = isset($in['id']) ? v_habit($in['id']) : null;
     $type = $old ? $old['type'] : v_enum($in['type'] ?? null, TYPES, 'type');
+    if ($old && in_array($type, LOGGED, true) && in_array($in['type'] ?? null, LOGGED, true)) {
+        $type = $in['type']; // the entries stay as they are
+    }
     $f = v_habit_fields($in, $type);
     $plan = v_plan((array)($in['plan'] ?? []), $type);
     $year = $plan['freq'] === 'yearly' ? v_int($op['year'] ?? null, 2000, 2099, 'year') : 0;
@@ -407,8 +411,8 @@ function save_habit(array $op): void
         throw new AppError('Restore the habit from the archive first.');
     }
     $id = (int)$old['id'];
-    q('UPDATE {habits} SET name=?, icon=?, color=?, unit=?, step=?, start_date=?, hidden=?, more_better=? WHERE id=?',
-      [...array_values($f), isset($in['hidden']) ? v_hidden($in, $type) : $old['hidden'], isset($in['more']) ? v_more($in, $type) : $old['more_better'], $id]);
+    q('UPDATE {habits} SET name=?, icon=?, color=?, unit=?, step=?, start_date=?, type=?, hidden=?, more_better=? WHERE id=?',
+      [...array_values($f), $type, isset($in['hidden']) ? v_hidden($in, $type) : $old['hidden'], isset($in['more']) ? v_more($in, $type) : $old['more_better'], $id]);
     $current = plan_on($id, $today);
     if (($plan['freq'] === 'yearly') !== ($current['freq'] === 'yearly')) {
         throw new AppError("A yearly goal can't be turned into a regular habit or the other way round. Add a new habit.");
@@ -656,7 +660,7 @@ function csv_num($n): string
     return lang() === 'en' ? $n : str_replace('.', ',', $n);
 }
 
-/** Bad habits, entries of habits with an amount and runs of long timers, with times in the time zone of the browser. */
+/** Bad habits, counts, entries of habits with an amount and runs of long timers, with times in the time zone of the browser. */
 function export_events_csv(string $tz): void
 {
     $zone = new DateTimeZone(in_array($tz, timezone_identifiers_list(), true) ? $tz : 'UTC');

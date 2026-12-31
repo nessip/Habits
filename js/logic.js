@@ -35,8 +35,11 @@ export const isGoal = h => h.plans[0].freq === 'yearly';
 const NONE = { value: 0, skipped: 0 };
 export const entry = (h, n) => h.entries.get(n) || NONE;
 
-/** Bad habits and long timers have their own statistics and don't count towards the day score or the ranking. */
-export const isTracked = h => h.type === 'bad' || h.type === 'run';
+/** Stored as events alone, without a goal: bad habits and plain counting (tally). One can be turned into the other. */
+export const isLogged = h => h.type === 'bad' || h.type === 'tally';
+
+/** Bad habits, counts and long timers have their own statistics and don't count towards the day score or the ranking. */
+export const isTracked = h => isLogged(h) || h.type === 'run';
 
 /** Whether the habit is due that day (daily or on chosen days). */
 export function isDue(h, n) {
@@ -281,6 +284,19 @@ export function dayLog(h, sessions, a, b) {
 }
 
 export const eventSum = (h, a, b) => h.events.reduce((s, e) => e.day >= a && e.day <= b ? s + e.amount : s, 0);
+
+/**
+ * Averages of a count from finished days and months; the first day may have started halfway through, so it is used only
+ * when there are no others. months = 0: no whole month yet, so the monthly average is an estimate from the daily one.
+ */
+export function averages(h, t) {
+  const first = Math.min(h.start, h.events[0]?.day ?? h.start), from = first + 1 < t ? first + 1 : first, days = Math.max(0, t - from);
+  const day = days ? eventSum(h, from, t - 1) / days : null;
+  const index = n => yearOf(n) * 12 + monthOf(n), start = index(first) + (firstOfMonth(yearOf(first), monthOf(first)) < first ? 1 : 0);
+  const months = Math.max(0, index(t) - start);
+  const month = months ? eventSum(h, firstOfMonth(Math.floor(start / 12), start % 12), firstOfMonth(yearOf(t), monthOf(t)) - 1) / months : day == null ? null : day * 365 / 12;
+  return { first, day, days, month, months };
+}
 
 /** Gaps between the events of a bad habit, in the same form as the runs of a long timer; the last one is still open. */
 export const gaps = h => h.events.map((e, i) => ({ started: e.at, ended: h.events[i + 1]?.at ?? null }));

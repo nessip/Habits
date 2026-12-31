@@ -1,5 +1,5 @@
 // App state: a local copy plus a queue of changes. Works offline and sends the changes at the first opportunity.
-import { dn } from './logic.js';
+import { dn, isLogged } from './logic.js';
 import { tr, LANG } from './i18n.js';
 
 const DATA = 'habits.data', OP = 'habits.op.', OLD_QUEUE = 'habits.queue';
@@ -111,7 +111,7 @@ function build() {
     if (op.t === 'event.add') events.set(op.h + '|' + op.at, [op.day, op.amount]);
     if (op.t === 'event.delete') {
       const e = events.get(op.h + '|' + op.at);
-      if (e?.[1] && byId.get(op.h)?.type !== 'bad') add(op.h, e[0], -e[1]);
+      if (e?.[1] && !(byId.has(op.h) && isLogged(byId.get(op.h)))) add(op.h, e[0], -e[1]);
       events.delete(op.h + '|' + op.at);
     }
     if (op.t === 'run.start') runs.set(key, [null, 0]);

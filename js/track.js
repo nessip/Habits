@@ -9,8 +9,14 @@ import { runCharts, carried } from './runcharts.js';
 import { habitCharts, minuteOf, clock } from './habitcharts.js';
 import { yearCharts } from './yearcharts.js';
 import { tr } from './i18n.js';
+import { GUEST } from './guest.js';
 
 const dayOf = ms => L.todayNumber(state.prefs.day_start, new Date(ms));
+// A public dashboard without times knows only the days of the entries, so gaps are counted in whole days.
+const days = n => `${num(n)} ${plural(n, 'day', 'days')}`;
+const gap = ms => state.hours ? duration(ms) : days(Math.round(ms / 86400000));
+const sinceEvent = (e, t) => state.hours ? since(e.at) : t > e.day ? days(t - e.day) : tr('today');
+const nowFor = t => state.hours ? Date.now() : toMs(date(t) + ' 12:00');
 const place = i => tr`no. ${i.rank} of ${i.count}`;
 const measures = n => `${num(n)} ${plural(n, 'run', 'runs')}`;
 const times = (h, v) => h.unit ? amount(h, v) : num(v) + '×';
@@ -35,25 +41,25 @@ const recordBar = (label, value, p) => `<div class="goal"><span><small>${label}<
 
 function loggedTile(h, n) {
   const t = today();
-  const btn = `<button class="pill" data-act="${n === t ? 'event-now' : 'event-form'}" data-h="${h.id}" aria-label="${tr`${esc(h.name)}: add`}">+${num(h.step)}</button>`;
+  const btn = GUEST ? '' : `<button class="pill" data-act="${n === t ? 'event-now' : 'event-form'}" data-h="${h.id}" aria-label="${tr`${esc(h.name)}: add`}">+${num(h.step)}</button>`;
   if (n !== t) return [btn, [tr`That day: ${esc(times(h, L.eventSum(h, n, n)))}`], ''];
   if (h.type === 'tally') {
     const a = L.averages(h, t), before = a.first < t ? num(L.eventSum(h, t - 1, t - 1)) : null;
     return [btn, [`<b class="big">${esc(times(h, L.eventSum(h, t, t)))}</b>`,
       ...(before == null ? [] : [a.days > 1 ? tr`Yesterday ${before} · ${num(a.day, 1)} a day on average` : tr`Yesterday ${before}`])], ''];
   }
-  const last = h.events.at(-1), p = periods(n), i = L.runInfo(L.gaps(h), Date.now());
+  const last = h.events.at(-1), p = periods(n), i = L.runInfo(L.gaps(h), nowFor(t));
   return [btn, [
-    last ? `<b class="big">${since(last.at)}</b>` : tr('No entries yet'),
+    last ? `<b class="big">${sinceEvent(last, t)}</b>` : tr('No entries yet'),
     tr`Today ${num(L.eventSum(h, t, t))} · week ${num(L.eventSum(h, ...p.week))}`,
-  ], i.done.length ? recordBar(tr('Record gap'), duration(i.record), i.cur / i.record) : ''];
+  ], i.done.length ? recordBar(tr('Record gap'), gap(i.record), i.record ? i.cur / i.record : 0) : ''];
 }
 
 function runTile(h) {
   const i = L.runInfo(h.runs, Date.now()), last = h.runs.at(-1);
-  const btn = i.open ? `<button class="tick on" data-act="run-stop" data-h="${h.id}" aria-label="${tr`${esc(h.name)}: end run`}">${icon('stop')}</button>`
+  const btn = GUEST ? '' : i.open ? `<button class="tick on" data-act="run-stop" data-h="${h.id}" aria-label="${tr`${esc(h.name)}: end run`}">${icon('stop')}</button>`
     : `<button class="tick play" data-act="run-start" data-h="${h.id}" aria-label="${tr`${esc(h.name)}: start run`}">${icon('play')}</button>`;
-  if (!i.open) return [btn, [last ? tr`Last: ${duration(last.ended - last.started)}` : tr('Tap to start')], i.record ? recordBar(tr('Record'), duration(i.record), 0) : ''];
+  if (!i.open) return [btn, [last ? tr`Last: ${duration(last.ended - last.started)}` : GUEST ? tr('No runs yet') : tr('Tap to start')], i.record ? recordBar(tr('Record'), duration(i.record), 0) : ''];
   const lines = [`<b class="big">${since(i.open.started)}</b>`];
   if (i.done.length) lines.push(place(i));
   if (!i.done.length) return [btn, [...lines, tr('First run')], ''];
@@ -92,8 +98,8 @@ function runSummary(i) {
 
 function eventList(h, list, short = false) {
   if (!list.length) return tr('<p class="muted">No entries.</p>');
-  return `<ul class="sessions">${list.map(e => `<li><span>${short ? time(e.at) : moment(e.at)}</span><b>${esc(times(h, e.amount))}</b>
-    <button class="round" data-act="event-del" data-h="${h.id}" data-at="${e.at}" ${short ? 'data-reopen="1"' : ''} aria-label="${tr`Delete entry from ${moment(e.at)}`}">${icon('close')}</button></li>`).join('')}</ul>`;
+  return `<ul class="sessions">${list.map(e => `<li><span>${!state.hours ? date(e.day) : short ? time(e.at) : moment(e.at)}</span><b>${esc(times(h, e.amount))}</b>${GUEST ? '' : `
+    <button class="round" data-act="event-del" data-h="${h.id}" data-at="${e.at}" ${short ? 'data-reopen="1"' : ''} aria-label="${tr`Delete entry from ${moment(e.at)}`}">${icon('close')}</button>`}</li>`).join('')}</ul>`;
 }
 
 /** List of entries of a regular habit with an amount or time; short = a single day, in the habit sheet. */
@@ -101,14 +107,15 @@ export function logList(h, rows, short = false) {
   if (!rows.length) return tr('<p class="muted">No entries.</p>');
   const when = r => {
     const d = short ? '' : date(r.day);
+    if (!state.hours) return d;
     if (r.at == null) return (d && d + ', ') + tr('no time');
     if (dayOf(r.at) !== r.day) return (d && d + ', ') + tr('added ') + moment(r.at);
     return short ? time(r.at) : moment(r.at);
   };
   const what = r => r.seconds ? tr`timer ${r.seconds < 60 ? r.seconds + ' s' : amount(h, r.amount)}` : amount(h, r.amount);
-  return `<ul class="sessions">${rows.map(r => `<li><span>${when(r)}</span><b>${esc(what(r))}</b>${r.at == null ? '' : `
+  return `<ul class="sessions">${rows.map(r => `<li><span>${when(r)}</span><b>${esc(what(r))}</b>${r.at == null || GUEST ? '' : `
     <button class="round" ${r.seconds ? `data-act="session-del" data-s="${r.at}"` : `data-act="event-del" data-at="${r.at}"`} data-h="${h.id}" ${short ? 'data-reopen="1"' : ''} aria-label="${tr`Delete entry from ${moment(r.at)}`}">${icon('close')}</button>`}</li>`).join('')}</ul>
-    ${rows.some(r => r.at == null) ? tr('<p class="hint">“No time” marks entries made before the version that saves the time.</p>') : ''}`;
+    ${state.hours && rows.some(r => r.at == null) ? tr('<p class="hint">“No time” marks entries made before the version that saves the time.</p>') : ''}`;
 }
 
 let selectedDay = null; // the day from which the form was opened
@@ -223,7 +230,7 @@ export function trackOverview(list, t) {
   return (tally.length ? card(tr('Counting'), '', grid([tr('Habit'), tr('Today'), tr('Week'), tr('Month'), tr('Year'), tr('Average a day'), tr('Average a month')],
     tally.map(h => { const a = L.averages(h, t); return [link(h), ...sums(h), avg(a.day), (a.day != null && !a.months ? '≈ ' : '') + avg(a.month)]; })), 'wide') : '')
     + (bad.length ? card(tr('Bad habits'), '', grid([tr('Habit'), tr('Since the last one'), tr('Today'), tr('Week'), tr('Month'), tr('Year'), tr('Record gap')],
-    bad.map(h => { const i = L.runInfo(L.gaps(h), now); return [link(h), h.events.length ? since(h.events.at(-1).at) : '–', ...sums(h), h.events.length ? duration(Math.max(i.record, i.cur)) : '–']; })), 'wide') : '')
+    bad.map(h => { const i = L.runInfo(L.gaps(h), nowFor(t)); return [link(h), h.events.length ? sinceEvent(h.events.at(-1), t) : '–', ...sums(h), h.events.length ? gap(Math.max(i.record, i.cur)) : '–']; })), 'wide') : '')
     + (runs.length ? card(tr('Long timers'), '', grid([tr('Habit'), tr('Running for'), tr('Rank'), tr('To the record'), tr('Record'), tr('Average'), tr('Runs')],
       runs.map(h => { const i = L.runInfo(h.runs, now); return [link(h), i.open ? since(i.open.started) : '–', i.open ? tr`${i.rank} of ${i.count}` : '–', i.recordAt > now ? until(i.recordAt) : i.recordAt ? tr('new record') : '–', i.count ? duration(Math.max(i.record, i.cur)) : '–', i.avg == null ? '–' : duration(i.avg), num(i.count)]; })), 'wide') : '');
 }
@@ -278,7 +285,7 @@ function compare(h, t, first) {
 
 function loggedStats(h, t) {
   if (!h.events.length) return tr('<p class="muted">Statistics appear after the first entry.</p>');
-  const p = periods(t), S = k => L.eventSum(h, ...p[k]), A = v => esc(times(h, v)), now = Date.now();
+  const p = periods(t), S = k => L.eventSum(h, ...p[k]), A = v => esc(times(h, v)), now = nowFor(t), last = h.events.at(-1);
   const first = Math.min(h.start, h.events[0].day), days = t - first + 1, total = L.eventSum(h, first, t), i = L.runInfo(L.gaps(h), now);
   const withEvents = new Set(h.events.map(e => e.day)).size;
   const items = columns(t, first).map(([a, b, label, long]) => { const value = L.eventSum(h, a, b); return { label, long, value, tip: `${long}\n${times(h, value)}` }; });
@@ -293,17 +300,17 @@ function loggedStats(h, t) {
   return `<div class="kpis">${tally ? `${kpi(tr('Today'), A(S('day')), first < t ? tr`yesterday: ${num(S('prevDay'))}` : '')}
     ${kpi(tr('Average a day'), avg.day == null ? '–' : A(Math.round(avg.day * 10) / 10), avg.day == null ? tr('from tomorrow') : tr`from ${num(avg.days)} ${plural(avg.days, 'full day', 'full days')}`)}
     ${kpi(tr('Average a month'), avg.month == null ? '–' : (avg.months ? '' : '≈ ') + A(Math.round(avg.month * 10 ** +!!avg.months) / 10 ** +!!avg.months), avg.month == null ? '' : avg.months ? tr`from ${num(avg.months)} ${plural(avg.months, 'full month', 'full months')}` : tr('estimated from the daily average'))}
-    ${kpi(tr('Total|amount'), A(total), tr`from ${date(first)}`)}${without}</div>` : `${kpi(tr('Since the last one'), since(h.events.at(-1).at), moment(h.events.at(-1).at))}
+    ${kpi(tr('Total|amount'), A(total), tr`from ${date(first)}`)}${without}</div>` : `${kpi(tr('Since the last one'), sinceEvent(last, t), state.hours ? moment(last.at) : date(last.day))}
     ${kpi(tr('Today'), A(S('day')), tr`yesterday: ${num(S('prevDay'))}`)}${kpi(tr('This week'), A(S('week')), tr`previous: ${num(S('prevWeek'))}`)}
     ${kpi(tr('This month'), A(S('month')), tr`previous: ${num(S('prevMonth'))}`)}${kpi(tr('This year'), A(S('year')), tr`previous: ${num(S('prevYear'))}`)}
     ${kpi(tr('On average'), esc(num(total / days, 1)) + tr(' a day'), tr`${num(total / days * 7, 1)} a week`)}
-    ${kpi(tr('Longest gap'), duration(Math.max(i.record, i.cur)), i.cur >= i.record ? tr('running now') : '')}
-    ${kpi(tr('Average gap'), i.avg == null ? '–' : duration(i.avg), i.avg == null ? tr('after the second entry') : tr`of ${num(i.done.length)} ${plural(i.done.length, 'finished', 'finished')}`)}
+    ${kpi(tr('Longest gap'), gap(Math.max(i.record, i.cur)), i.cur >= i.record ? tr('running now') : '')}
+    ${kpi(tr('Average gap'), i.avg == null ? '–' : gap(i.avg), i.avg == null ? tr('after the second entry') : tr`of ${num(i.done.length)} ${plural(i.done.length, 'finished', 'finished')}`)}
     ${without}</div>`}
-  <div class="cols">${tally ? compare(h, t, first) : ''}${card(GROUPS[group], '', chart(items, { width: width(true), title: GROUPS[group], ref: mean ? { value: mean, name: tr('average') } : undefined }) + table([tr('Period'), tr('Amount')], items.map(x => [x.long, A(x.value)])), 'wide')}
+  <div class="cols">${tally && state.hours ? compare(h, t, first) : ''}${card(GROUPS[group], '', chart(items, { width: width(true), title: GROUPS[group], ref: mean ? { value: mean, name: tr('average') } : undefined }) + table([tr('Period'), tr('Amount')], items.map(x => [x.long, A(x.value)])), 'wide')}
     ${more.top}
     ${card(tr('Days of the week'), tr('Average amount'), chart(wd, { width: width(), title: tr('Days of the week') }))}
-    ${card(tr('Time of day'), tr('Amount by hour'), hourChart(h.events.map(e => [e.at, e.amount]), tr('Time of day')))}
+    ${!state.hours ? '' : card(tr('Time of day'), tr('Amount by hour'), hourChart(h.events.map(e => [e.at, e.amount]), tr('Time of day')))}
     ${more.more}${yearCharts(h, t)}
     <section class="card wide heat">${heatmap(null, t, h)}</section>
     <section class="card wide"><div class="cardhead"><h2>${tr('Entries')}</h2></div>${eventList(h, h.events.slice(-100).reverse())}</section></div>`;
@@ -316,8 +323,8 @@ function runStats(h) {
   const biggest = Math.max(i.record, i.cur), unit = biggest >= 2 * 86400000 ? [86400000, tr('days')] : [3600000, 'h'];
   const items = last.map(r => { const len = (r.ended ?? now) - r.started; return { label: moment(r.started).slice(0, 10), value: len / unit[0], tip: `${moment(r.started)}\n${duration(len)}${r.ended == null ? tr('\nrunning') : ''}` }; });
   const ranked = [...i.done, ...(i.open ? [{ ...i.open, len: i.cur, now: true }] : [])].sort((a, b) => b.len - a.len || (a.now ? 1 : -1));
-  const row = (r, k) => `<li ${r.now ? 'class="now"' : ''}><em>${k + 1}.</em><b>${r.now ? since(r.started) : duration(r.len)}</b><span>${r.now ? tr('running since ') : ''}${moment(r.started)}</span>
-    <button class="round" data-act="run-form" data-h="${h.id}" data-s="${r.started}" aria-label="${tr`Edit run from ${moment(r.started)}`}">${icon('edit')}</button></li>`;
+  const row = (r, k) => `<li ${r.now ? 'class="now"' : ''}><em>${k + 1}.</em><b>${r.now ? since(r.started) : duration(r.len)}</b><span>${r.now ? tr('running since ') : ''}${moment(r.started)}</span>${GUEST ? '' : `
+    <button class="round" data-act="run-form" data-h="${h.id}" data-s="${r.started}" aria-label="${tr`Edit run from ${moment(r.started)}`}">${icon('edit')}</button>`}</li>`;
   const top = ranked.slice(0, 10), at = ranked.findIndex(r => r.now), more = runCharts(h, now);
   return `<div class="kpis">${i.open ? kpi(tr('Running now'), since(i.open.started), tr`from ${moment(i.open.started)}`) + kpi(tr('Place in the ranking'), tr`#${i.rank}`, tr`of ${i.count}${i.nextAt ? tr`, to no. ${i.rank - 1}: ${until(i.nextAt)}` : ''}`)
       + kpi(tr('To the record'), i.recordAt > now ? until(i.recordAt) : i.done.length ? tr('New record') : '–', i.done.length ? tr`record: ${duration(i.record)}` : tr('this is the first run'))
@@ -330,6 +337,6 @@ function runStats(h) {
     ${card(tr('When they end'), tr('Number of runs by ending hour'), i.done.length ? hourChart(i.done.map(r => [r.ended, 1]), tr('Ending hour')) : tr('<p class="muted">None has ended yet.</p>'))}
     ${more.small}${more.week}
     ${card(tr('Ranking'), '', `<ol class="sessions runs ranked">${top.map(row).join('')}${at > 9 ? row(ranked[at], at) : ''}</ol>`)}
-    <section class="card ${h.runs.length > 6 ? 'fill' : ''}"><div class="cardhead"><h2>${tr('History')}</h2></div><ul class="sessions runs">${h.runs.slice(-100).reverse().map(r => `<li ${r.ended == null ? 'class="now"' : ''}><b>${r.ended == null ? since(r.started) : duration(r.ended - r.started)}</b><span>${moment(r.started)} – ${r.ended == null ? tr('running') : moment(r.ended)}</span>
-      <button class="round" data-act="run-form" data-h="${h.id}" data-s="${r.started}" aria-label="${tr`Edit run from ${moment(r.started)}`}">${icon('edit')}</button></li>`).join('')}</ul></section></div>`;
+    <section class="card ${h.runs.length > 6 ? 'fill' : ''}"><div class="cardhead"><h2>${tr('History')}</h2></div><ul class="sessions runs">${h.runs.slice(-100).reverse().map(r => `<li ${r.ended == null ? 'class="now"' : ''}><b>${r.ended == null ? since(r.started) : duration(r.ended - r.started)}</b><span>${moment(r.started)} – ${r.ended == null ? tr('running') : moment(r.ended)}</span>${GUEST ? '' : `
+      <button class="round" data-act="run-form" data-h="${h.id}" data-s="${r.started}" aria-label="${tr`Edit run from ${moment(r.started)}`}">${icon('edit')}</button>`}</li>`).join('')}</ul></section></div>`;
 }

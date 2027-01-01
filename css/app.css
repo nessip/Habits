@@ -244,10 +244,10 @@ main > h2 { margin: 30px 0 12px; }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; cursor: pointer; }
 .switch small { display: block; }
 .switch select { flex: none; }
-.switch input { appearance: none; width: 54px; height: 32px; border-radius: 16px; background: rgb(var(--glass) / .2); position: relative; flex: none; margin: 0; cursor: pointer; transition: background .2s; }
-.switch input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--hi); transition: transform .2s; }
-.switch input:checked { background: #0e9fb5; }
-.switch input:checked::before { transform: translateX(22px); }
+:is(.switch, .sharehead) input { appearance: none; width: 54px; height: 32px; border-radius: 16px; background: rgb(var(--glass) / .2); position: relative; flex: none; margin: 0; cursor: pointer; transition: background .2s; }
+:is(.switch, .sharehead) input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--hi); transition: transform .2s; }
+:is(.switch, .sharehead) input:checked { background: #0e9fb5; }
+:is(.switch, .sharehead) input:checked::before { transform: translateX(22px); }
 .welcome { max-width: 760px; margin: 5vh auto; }
 .welcome .muted { margin: 10px 0 22px; }
 .chips { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -483,3 +483,20 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
 .caldays [aria-current] { background: var(--btn) !important; color: var(--btnink); font-weight: 700; }
 .caltime { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-variant-numeric: tabular-nums; }
 .caltime span { flex: 1; font-weight: 600; }
+
+/* --- public dashboards: managing and the guest's view --- */
+.shares { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 14px; }
+.shares li { display: grid; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.shares b, .shares small { display: block; overflow-wrap: anywhere; }
+.shares .error { color: var(--danger); }
+.shares .actions { margin-top: 8px; }
+.sharehead { display: flex; align-items: center; gap: 12px; }
+.sharelink { width: 100%; }
+.sharepick { max-height: 300px; overflow: auto; }
+.sharepick .switch { min-height: 48px; }
+.warn { padding: 12px 16px; border-radius: 14px; background: rgb(255 159 10 / .16); }
+[data-guest] .heatgrid i { cursor: default; }
+[data-guest] main > .tiles { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin-bottom: 28px; }
+[data-guest] .tile { min-height: 164px; }
+.readonly { padding-right: 12px; }
+@media (max-width: 640px) { [data-guest] main > .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -499,10 +499,12 @@ function sync(array $ops, int $since): array
     return $out;
 }
 
-function snapshot(int $since): array
+/** $only = ids of the habits to read, for a public dashboard; null = everything. */
+function snapshot(int $since, ?array $only = null): array
 {
+    $these = static fn(string $column) => $only === null ? '' : " AND $column IN (" . implode(',', array_map('intval', $only) ?: [0]) . ')';
     $habits = [];
-    foreach (q('SELECT * FROM {habits} ORDER BY position, id') as $h) {
+    foreach (q('SELECT * FROM {habits} WHERE 1' . $these('id') . ' ORDER BY position, id') as $h) {
         $habits[(int)$h['id']] = [
             'id' => (int)$h['id'], 'name' => $h['name'], 'icon' => $h['icon'], 'color' => $h['color'],
             'type' => $h['type'], 'unit' => $h['unit'], 'step' => (float)$h['step'],
@@ -510,26 +512,26 @@ function snapshot(int $since): array
             'plans' => [],
         ];
     }
-    foreach (q('SELECT * FROM {plans} ORDER BY habit_id, valid_from') as $p) {
+    foreach (q('SELECT * FROM {plans} WHERE 1' . $these('habit_id') . ' ORDER BY habit_id, valid_from') as $p) {
         $habits[(int)$p['habit_id']]['plans'][] = [
             'from' => $p['valid_from'], 'target' => (float)$p['target'], 'freq' => $p['freq'],
             'days' => (int)$p['days'], 'per_week' => (int)$p['per_week'], 'active' => (bool)$p['active'],
         ];
     }
     $entries = [];
-    foreach (q('SELECT * FROM {entries} WHERE rev > ? ORDER BY day', [$since]) as $e) {
+    foreach (q('SELECT * FROM {entries} WHERE rev > ?' . $these('habit_id') . ' ORDER BY day', [$since]) as $e) {
         $entries[] = [(int)$e['habit_id'], $e['day'], (float)$e['value'], (int)$e['skipped']];
     }
     $sessions = [];
-    foreach (q('SELECT * FROM {sessions} WHERE rev > ? ORDER BY started', [$since]) as $s) {
+    foreach (q('SELECT * FROM {sessions} WHERE rev > ?' . $these('habit_id') . ' ORDER BY started', [$since]) as $s) {
         $sessions[] = [(int)$s['habit_id'], (int)$s['started'], $s['day'], (int)$s['seconds']];
     }
     $events = [];
-    foreach (q('SELECT * FROM {events} WHERE rev > ? ORDER BY at', [$since]) as $e) {
+    foreach (q('SELECT * FROM {events} WHERE rev > ?' . $these('habit_id') . ' ORDER BY at', [$since]) as $e) {
         $events[] = [(int)$e['habit_id'], (int)$e['at'], $e['day'], (float)$e['amount']];
     }
     $runs = [];
-    foreach (q('SELECT * FROM {runs} WHERE rev > ? ORDER BY started', [$since]) as $r) {
+    foreach (q('SELECT * FROM {runs} WHERE rev > ?' . $these('habit_id') . ' ORDER BY started', [$since]) as $r) {
         $runs[] = [(int)$r['habit_id'], (int)$r['started'], $r['ended'] === null ? null : (int)$r['ended'], (int)$r['deleted']];
     }
     $visits = [];
@@ -558,7 +560,7 @@ function snapshot(int $since): array
 
 function export_json(): array
 {
-    return ['app' => 'habits', 'version' => 2, 'exported' => date('c')] + snapshot(0);
+    return ['app' => 'habits', 'version' => 2, 'exported' => date('c')] + snapshot(0) + ['shares' => export_shares()];
 }
 
 function import_json(array $data): void
@@ -622,6 +624,7 @@ function import_json(array $data): void
                   [v_day($v[0] ?? null), v_int($v[1] ?? null, 0, 23, 'hour'), v_int($v[2] ?? null, 0, 999999, 'visits'), $rev]);
             }
         }
+        import_shares($data['shares'] ?? null, $map);
         // A running timer comes back only from a fresh backup. From an old one it would count from the day the backup was made.
         $t = $data['timer'] ?? null;
         if (is_array($t) && is_int($t['started'] ?? null) && $t['started'] > (time() - 86400) * 1000 && isset($map[$t['h'] ?? 0])) {

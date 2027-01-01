@@ -8,15 +8,18 @@ import { look, visitsCard } from './visits.js';
 import { openEditor, templatesView, editorActions } from './editor.js';
 import { tr, LANG, setLang } from './i18n.js';
 import { setDesign } from './design.js';
+import { shareActions, shareSubmit } from './shares.js';
+import { GUEST } from './guest.js';
 
 const app = $('#app');
-export const today = () => L.todayNumber(state.prefs.day_start);
+/** A guest's device may be in another time zone, so the server says which day it is for the owner. */
+export const today = () => state.share ? L.dn(state.share.today) : L.todayNumber(state.prefs.day_start);
 let selected = today(), lastToday = selected, installPrompt = null, alarm = null, wakeLock = null, audio = null, tickPrev = null;
 let shown = 'today', homeY = 0, home = null; // home = scroll position to come back to after looking at a habit's statistics
 let revealed = false; // hidden habits revealed with the link, until the app is closed
 /** The day an entry from the statistics goes to: the one picked on the main screen if the habit was opened there. */
 export const entryDay = () => selected;
-export const fromHome = () => home !== null;
+export const fromHome = () => GUEST ? state.habits.length > 1 : home !== null;
 export const active = () => state.habits.filter(h => !h.archived);
 
 const VIEWS = { today: [tr('Today'), 'today'], habits: [tr('Habits'), 'list'], statistics: [tr('Statistics'), 'stats'], settings: [tr('Settings'), 'settings'] };
@@ -37,6 +40,7 @@ function tickClock() {
 }
 
 export function render() {
+  if (GUEST) return renderGuest();
   if (state.need === 'install') { location.replace('install.php'); return; }
   if (state.need === 'login') return renderLogin();
   if (!state.loaded) {
@@ -61,6 +65,27 @@ export function render() {
   tick();
   const left = L.dayScore(active(), today()).left.length;
   (left ? navigator.setAppBadge?.(left) : navigator.clearAppBadge?.())?.catch(() => {});
+}
+
+/** A public dashboard: today's tiles and the statistics, or one habit. */
+function renderGuest() {
+  if (state.need || !state.loaded) {
+    const title = { expired: tr('This link has expired'), off: tr('Dashboard turned off'), gone: tr('No such dashboard') }[state.need], waiting = !state.failed;
+    document.title = 'Habits';
+    morph(app, `<main class="auth"><img src="img/icon-192.png" alt="" width="72" height="72"><h1>${title || (waiting ? 'Habits' : tr("Can't load the dashboard"))}</h1>
+      <p class="muted">${title ? tr('Ask the person who sent it to you for a new one.') : waiting ? tr('Loading…') : esc(state.error || tr("Can't reach the server."))}</p>
+      ${title || waiting ? '' : tr('<button class="btn" data-act="retry">Try again</button>')}</main>`);
+    return;
+  }
+  const { name, offset } = state.share, t = today(), [view, arg] = route(), list = state.habits, one = list.length === 1 ? list[0].id : view === 'statistics' && list.some(h => h.id === +arg) ? arg : null;
+  const tiles = one ? [] : active().filter(h => h.type === 'run' || (L.isLogged(h) ? t >= h.start || h.events.length : L.planOn(h, t)));
+  document.title = `${name} · Habits`;
+  morph(app, `<header class="top"><a class="brand" href="#today"><img src="img/icon-192.png" alt="" width="40" height="40"><b>${esc(name)}</b></a><p class="readonly muted">${tr('Public dashboard')}</p></header>
+    ${state.failed ? `<p class="offline" role="status">${icon('offline')} ${state.error ? esc(state.error) : tr("You're offline.")} ${tr("You're seeing the last downloaded data.")}</p>` : ''}
+    <main data-key="g${one || ''}">${tiles.length ? `<section class="tiles" aria-label="${tr('Today')}">${tiles.map(h => tile(h, t)).join('')}</section>` : ''}<div>${statsView(one)}</div>
+    ${(state.hours || list.some(h => h.type === 'run')) && offset !== -new Date().getTimezoneOffset() ? `<p class="hint">${tr('Times are shown in the time zone of your device.')}</p>` : ''}</main>`);
+  const heat = $('.heat-scroll');
+  if (heat && !heat.dataset.scrolled) { heat.scrollLeft = heat.scrollWidth; heat.dataset.scrolled = 1; }
 }
 
 function renderLogin() {
@@ -136,6 +161,7 @@ function tile(h, n) {
   } else {
     btn = (goal ? '' : ring(L.progress(h, n), 50, 6)) + step;
   }
+  if (GUEST) btn = h.type === 'check' ? `<span class="tick ${done ? 'on' : ''}">${done ? icon('check') : ''}</span>` : goal ? '' : ring(L.progress(h, n), 50, 6);
   const lines = [];
   let bars;
   if (goal) {
@@ -370,6 +396,8 @@ function settingsView() {
     : ios ? tr('<p>In Safari tap the Share button, then “Add to Home Screen”.</p>') : tr('<p>In the browser menu choose “Install app” or “Add to Home screen”.</p>')}</section>`}
   <section class="card"><h2>${tr('iPhone widget')}</h2><p>${tr('A Home Screen tile with a “+” button. It adds an entry without opening the app.')}</p>
     <button class="btn" data-act="widget">${tr('Set up widget')}</button></section>
+  <section class="card"><h2>${tr('Public dashboards')}</h2><p>${tr('Show chosen habits to someone with a link. They can only look, and you can turn the link off at any time.')}</p>
+    <button class="btn" data-act="shares">${tr('Manage dashboards')}</button></section>
   <section class="card"><h2>${tr('Day and timer')}</h2>
     <label class="switch"><span>Język / Language<small>${tr('On all devices')}</small></span><select data-act-change="pref" data-k="lang">${[['pl', 'Polski'], ['en', 'English']].map(([k, n]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="switch"><span>${tr('Look')}<small>${tr('On all devices')}</small></span><select data-act-change="pref" data-k="design">${[['classic', tr('Classic')], ['technical', tr('Technical')]].map(([k, n]) => `<option value="${k}" ${k === (p.design || 'classic') ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -413,7 +441,7 @@ const stampFor = h => { let at = Date.now(); while (h.events.some(e => e.at === 
 const again = (el, id) => { if (el.dataset.reopen) { const act = el.dataset.act, sign = el.dataset.sign; openHabit(id); $(`#sheet [data-act="${act}"]${sign ? '[data-sign]' : ':not([data-sign])'}`)?.focus(); } };
 
 const actions = {
-  ...statsActions, ...editorActions, ...trackActions,
+  ...statsActions, ...editorActions, ...trackActions, ...shareActions,
   reveal: () => { revealed = !revealed; render(); },
   retry: () => { state.online = true; state.error = null; render(); sync(); },
   new: () => openEditor(),
@@ -509,7 +537,7 @@ const changes = {
     if (!file) return;
     let data;
     try { data = JSON.parse(await file.text()); } catch { return toast(tr('This is not a backup file')); }
-    ask(tr('Load backup?'), tr`The backup from ${data.exported ? moment(new Date(data.exported).getTime()) : tr('an unknown date')} will replace all current habits and entries.`, tr('Replace data'), async () => { await api('import', data); await fresh(); toast(tr('Backup loaded')); });
+    ask(tr('Load backup?'), tr`The backup from ${data.exported ? moment(new Date(data.exported).getTime()) : tr('an unknown date')} will replace all current habits and entries. Public dashboards will be turned off.`, tr('Replace data'), async () => { await api('import', data); await fresh(); toast(tr('Backup loaded')); });
   },
 };
 
@@ -539,12 +567,13 @@ document.addEventListener('submit', async e => {
     b.disabled = false;
   }
   if (['event', 'run', 'stop'].includes(f.dataset.form)) { e.preventDefault(); trackSubmit(f, v, e.submitter); }
+  if (f.dataset.form === 'share') { e.preventDefault(); shareSubmit(f, e.submitter || $('.primary', f)); }
   if (f.dataset.form === 'long') { e.preventDefault(); stopTimer(v.min * 60); }
   if (f.dataset.form === 'password') { e.preventDefault(); if (await attempt(() => api('password', v))) { f.reset(); toast(tr('Password changed')); } }
 });
 $('#sheet').addEventListener('close', () => { $('#sheet').innerHTML = ''; placeToast(); wakeLock?.release().catch(() => {}); });
 
-const openFromHash = () => { if (location.hash === '#timer' && state.loaded && !state.need) { history.replaceState(null, '', '#today'); render(); openTimer(); return true; } };
+const openFromHash = () => { if (!GUEST && location.hash === '#timer' && state.loaded && !state.need) { history.replaceState(null, '', '#today'); render(); openTimer(); return true; } };
 window.addEventListener('scroll', () => { if (route()[0] === 'today' && shown === 'today') homeY = scrollY; }, { passive: true });
 window.addEventListener('hashchange', () => {
   const [view, arg] = route(), from = shown;
@@ -559,16 +588,18 @@ window.addEventListener('hashchange', () => {
 });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (route()[0] === 'settings') render(); });
 window.addEventListener('online', () => sync());
-window.addEventListener('resize', () => { if (route()[0] === 'statistics') render(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { revealed = false; if (state.loaded && !state.need) render(); } else { newDay(); look(true); sync(); checkUpdate(); } });
+window.addEventListener('resize', () => { if (GUEST || route()[0] === 'statistics') render(); });
+document.addEventListener('visibilitychange', () => { if (GUEST) { if (!document.hidden) sync(); } else if (document.hidden) { revealed = false; if (state.loaded && !state.need) render(); } else { newDay(); look(true); sync(); checkUpdate(); } });
 // a window covered by another program doesn't always report being hidden
-for (const type of ['focus', 'pointerdown']) window.addEventListener(type, () => look(true));
+if (!GUEST) for (const type of ['focus', 'pointerdown']) window.addEventListener(type, () => look(true));
 setInterval(tickDurations, 1000);
 tickClock();
+// a guest checks once a minute; after an error page only coming back to the tab or a reload checks again
+if (GUEST) setInterval(() => { if (!document.hidden && !state.need) sync(); }, 60000);
 // the ranking position and the bars change on their own as time passes
 setInterval(() => { if (!document.hidden && state.loaded && !state.need && ['today', 'statistics'].includes(route()[0]) && active().some(L.isTracked)) render(); }, 60000);
 let syncing = false; // fetch changes from other devices every 15 s while the app is on screen
-setInterval(() => { newDay(); look(); if (!document.hidden && !state.need && !syncing) { syncing = true; sync().finally(() => { syncing = false; }); } }, 15000);
+if (!GUEST) setInterval(() => { newDay(); look(); if (!document.hidden && !state.need && !syncing) { syncing = true; sync().finally(() => { syncing = false; }); } }, 15000);
 
 function newDay() {
   const t = today();
@@ -581,17 +612,17 @@ function newDay() {
 // language changed on another device; an open sheet has to be closed first, so that typing isn't interrupted
 const followLang = () => { if (state.loaded && !state.need && !$('#sheet').open) setLang(state.prefs.lang); };
 const followDesign = () => { if (state.loaded && !state.need) setDesign(state.prefs.design); };
-listen(() => { followDesign(); newDay(); render(); look(); followLang(); }, (id, msg) => toast(msg));
+listen(GUEST ? () => { followDesign(); render(); } : () => { followDesign(); newDay(); render(); look(); followLang(); }, (id, msg) => toast(msg));
 initTooltip();
 followDesign();
 shown = route()[0];
 if (!openFromHash()) render();
-look();
+if (!GUEST) look();
 sync().then(() => openFromHash());
 
 // A new version turns itself on; if a sheet is open, it waits until it is closed, so that typing isn't interrupted.
 let checkUpdate = () => {};
-if ('serviceWorker' in navigator) {
+if (!GUEST && 'serviceWorker' in navigator) {
   const had = navigator.serviceWorker.controller, dialog = $('#sheet');
   navigator.serviceWorker.register('sw.php', { scope: './' }).then(r => { checkUpdate = () => r.update().catch(() => {}); }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {

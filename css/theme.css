@@ -34,9 +34,9 @@ h2 { font-size: 1rem; font-weight: 600; }
 .tick.on { background: var(--c); color: var(--ink); }
 .timerbar { background: var(--solid); border-color: var(--c); box-shadow: none; }
 .seg { padding: 0; background: none; border: 1px solid var(--line); }
-.switch input:checked { background: var(--accent); }
-.switch input::before { background: var(--text); }
-.switch input:checked::before, .days input:checked + span { background: var(--bg); }
+:is(.switch, .sharehead) input:checked { background: var(--accent); }
+:is(.switch, .sharehead) input::before { background: var(--text); }
+:is(.switch, .sharehead) input:checked::before, .days input:checked + span { background: var(--bg); }
 .days input:checked + span { background: var(--accent); color: var(--bg); }
 .top { box-shadow: none; }
 .top nav a[aria-current] { outline: 1px solid var(--accent); outline-offset: -5px; background: none; }
@@ -143,3 +143,8 @@ h2 { font-size: 1rem; font-weight: 600; }
   .kpi:last-child { border: 0; }
   .kpi b { font-size: 1.15rem; }
 }
+
+/* --- public dashboard --- */
+[data-guest] main > .tiles { grid-template-columns: minmax(0, 1fr); }
+[data-guest] .tile { min-height: 64px; }
+.readonly { padding: 0 20px; }

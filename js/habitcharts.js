@@ -5,6 +5,7 @@ import { esc, num, pct, plural, amount, chart, bar, date, longDate, duration, mo
 import { card, width } from './stats.js';
 import { f1, svg, text, line, dot, key, nearest, grid, stacked, edge, BAND_COLORS } from './runcharts.js';
 import { tr } from './i18n.js';
+import { GUEST } from './guest.js';
 
 const MIN = 60000, DAYMIN = 1440;
 export const days = n => `${num(n)} ${plural(n, 'day', 'days')}`;
@@ -29,7 +30,7 @@ export const clock = m => { const x = (Math.round(m) + startHour() * 60) % DAYMI
 function facts(h, t) {
   const log = L.isLogged(h), first = log ? Math.min(h.start, h.events[0]?.day ?? h.start) : L.firstDay(h);
   const rows = log ? h.events.map(e => ({ day: e.day, at: e.at, amount: e.amount })) : L.dayLog(h, state.sessions, first, t);
-  const timed = rows.filter(r => r.at != null).sort((a, b) => a.at - b.at), sums = new Map(), byDay = new Map();
+  const timed = state.hours ? rows.filter(r => r.at != null).sort((a, b) => a.at - b.at) : [], sums = new Map(), byDay = new Map();
   if (log) for (const r of rows) sums.set(r.day, (sums.get(r.day) || 0) + r.amount);
   else for (const [n, e] of h.entries) if (n >= first && n <= t) sums.set(n, e.value);
   for (const r of timed) byDay.has(r.day) ? byDay.get(r.day).push(r) : byDay.set(r.day, [r]);
@@ -221,7 +222,7 @@ function shares(f, wide) {
   if (f.log) {
     const top = Math.max(...range(a, last).map(f.value));
     if (!(top > 0)) return '';
-    const step = Math.max(top > 4 ? 1 : .5, nice(top / 4)), k = Math.min(4, Math.ceil(top / step)), whole = f.timed.every(r => Number.isInteger(r.amount)) && step >= 1;
+    const step = Math.max(top > 4 ? 1 : .5, nice(top / 4)), k = Math.min(4, Math.ceil(top / step)), whole = h.events.every(r => Number.isInteger(r.amount)) && step >= 1;
     names = ['0', ...range(1, k).map(i => i === k && k * step < top ? tr`over ${num((i - 1) * step)}` : step === 1 && whole ? num(i) : whole ? `${num((i - 1) * step + 1)}–${num(i * step)}` : tr`up to ${num(i * step)}`)];
     colors = [5, 3, 2, 1, 0].slice(0, k + 1).map(i => BAND_COLORS[i]);
     slot = n => Math.min(k, Math.ceil(f.value(n) / step - 1e-9));
@@ -309,7 +310,7 @@ function records(f, wide) {
     if (s) out.push(facet(tr('Longest session'), dur(s.seconds * 1000), moment(s.started)));
     const total = check ? done.length : range(f.first, t).reduce((a, n) => a + f.value(n), 0), unit = h.type === 'time' ? 60 : 1, steps = check ? [7, 14, 30, 50, 100, 150, 200, 300, 365, 500, 750, 1000, 1500, 2000, 3000] : range(0, 9).flatMap(e => [1, 2.5, 5].map(m => m * 10 ** e));
     const next = steps.map(v => v * unit).find(v => v > total + L.EPS), span = Math.min(30, t - f.first + 1), pace = range(t - span + 1, t).reduce((a, n) => a + (check ? +L.isDone(h, n) : f.value(n)), 0) / span;
-    if (next && total && !L.isGoal(h)) out.push(`<li class="goalrow"><span>${tr`Next milestone: ${word(next)}</span>${bar(total / next)}<small>you have ${word(total)}${pace > 0 && (next - total) / pace < 3650 ? tr`, at the current pace around ${date(t + Math.max(1, Math.ceil((next - total) / pace)))}` : ''}`}</small></li>`);
+    if (next && total && !L.isGoal(h)) out.push(`<li class="goalrow"><span>${tr`Next milestone: ${word(next)}</span>${bar(total / next)}<small>${GUEST ? tr('so far: ') : tr('you have ')}${word(total)}${pace > 0 && (next - total) / pace < 3650 ? tr`, at the current pace around ${date(t + Math.max(1, Math.ceil((next - total) / pace)))}` : ''}`}</small></li>`);
   }
   return card(tr('Records'), '', `<ul class="facets">${out.join('')}</ul>`, wide ? 'wide' : '');
 }
@@ -373,6 +374,7 @@ export function pack(makers) {
 
 /** What is still missing and when it will appear. */
 function upcoming(f, others) {
+  if (GUEST) return '';
   const list = [], add = (name, day) => { if (day > f.t) list.push([name, day]); };
   if (f.timed.length) add(tr('Week at a glance'), f.first + 7);
   const goal = !f.log && L.isGoal(f.h);

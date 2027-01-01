@@ -1,6 +1,7 @@
 // App state: a local copy plus a queue of changes. Works offline and sends the changes at the first opportunity.
 import { dn, isLogged } from './logic.js';
 import { tr, LANG } from './i18n.js';
+import { GUEST, KEY } from './guest.js';
 
 const DATA = 'habits.data', OP = 'habits.op.', OLD_QUEUE = 'habits.queue';
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -10,7 +11,7 @@ const empty = () => ({ rev: 0, habits: [], entries: {}, sessions: {}, events: {}
 // Increase after every change in the data from the server. A copy saved by older code may have skipped new
 // kinds of data and still moved the rev number forward, so everything has to be fetched again.
 const FORMAT = 7;
-let base = { ...empty(), ...read(DATA, {}) };
+let base = { ...empty(), ...(GUEST ? {} : read(DATA, {})) }; // a guest doesn't touch the data of an owner logged in to the same browser
 const cached = base.rev > 0;
 if (base.format !== FORMAT) Object.assign(base, { rev: 0, format: FORMAT });
 
@@ -31,6 +32,7 @@ function drop(ops) {
 }
 /** Adds the changes saved by other tabs. */
 function adopt() {
+  if (GUEST) return false;
   const known = new Set(queue.map(o => o.id));
   let keys = [];
   try { keys = storedKeys(); } catch { /* no access */ }
@@ -39,16 +41,16 @@ function adopt() {
   return added.length > 0;
 }
 adopt();
-for (const op of read(OLD_QUEUE, [])) { // a queue saved by an older version
+for (const op of GUEST ? [] : read(OLD_QUEUE, [])) { // a queue saved by an older version
   if (queue.some(o => o.id === op.id)) continue;
   queue.push({ ...op, ts: stamp() });
   save(queue.at(-1));
 }
-if (!unsaved.size) try { localStorage.removeItem(OLD_QUEUE); } catch { /* no access */ }
+if (!GUEST && !unsaved.size) try { localStorage.removeItem(OLD_QUEUE); } catch { /* no access */ }
 
 let flying = null;
 
-export const state = { habits: [], sessions: [], visits: new Map(), visitHours: [], timer: null, prefs: base.prefs, online: true, need: null, failed: false, loaded: cached };
+export const state = { habits: [], sessions: [], visits: new Map(), visitHours: [], timer: null, prefs: base.prefs, online: true, need: null, failed: false, loaded: cached, share: null, hours: true };
 
 let onChange = () => {}, onReject = () => {};
 export const listen = (change, reject) => { onChange = change; onReject = reject; };
@@ -173,8 +175,32 @@ function merge(r) {
   Object.assign(base, { habits: r.habits, timer: r.timer, prefs: r.prefs, rev: r.rev });
 }
 
+/** A guest gets the whole dashboard or the news that nothing has changed. */
+async function look() {
+  try {
+    const r = await api('public', { d: KEY, mark: state.mark, first: !state.loaded });
+    if (!r.same) {
+      // without hours the day totals of bad habits and counts are placed at noon, and the views show only days
+      const noon = day => { const [y, m, d] = day.split('-'); return new Date(y, m - 1, d, 12).getTime(); };
+      merge({ ...r, full: true, rev: 1, visits: [], timer: null, events: r.events.map(([h, at, day, amount]) => [h, at ?? noon(day), day, amount]) });
+      Object.assign(state, { share: r.share, hours: r.share.hours, mark: r.mark });
+      build();
+    }
+    Object.assign(state, { online: true, failed: false, error: null, need: null, loaded: true });
+  } catch (e) {
+    Object.assign(state, { need: e.need || null, error: e.status ? e.message : null, failed: true, online: !!e.status && e.status < 500 });
+    if (e.need) { // turned off, expired or replaced: what was already on the screen goes away too
+      base = empty();
+      Object.assign(state, { loaded: false, share: null, mark: null });
+      build();
+    }
+  }
+  return !state.failed;
+}
+
 /** Sends the queue and fetches changes from other devices. Returns true on success. */
 export async function sync() {
+  if (GUEST) { await (flying ??= look().finally(() => { flying = null; })); onChange(); return !state.failed; }
   if (flying) { await flying; if (!queue.length) return state.online && !state.need; }
   if (flying) return flying;
   flying = (async () => {
@@ -215,6 +241,7 @@ export async function sync() {
 
 /** A change visible right away and sent in the background. */
 export function push(...ops) {
+  if (GUEST) return Promise.resolve(false);
   for (const o of ops) {
     queue.push({ id: uuid(), ...o, ts: stamp() });
     save(queue.at(-1));
@@ -226,6 +253,7 @@ export function push(...ops) {
 
 /** Changes to habits need a connection: without it nothing stays in the queue. */
 export async function pushOnline(...ops) {
+  if (GUEST) return;
   const first = stamp();
   ops = ops.map((o, i) => ({ id: uuid(), ...o, ts: first + i }));
   const errors = [], prev = onReject;
@@ -253,7 +281,7 @@ export function wipe() {
 
 // Another tab has added a change (show it right away) or has already sent it (fetch the result).
 window.addEventListener('storage', e => {
-  if (!e.key?.startsWith(OP)) return;
+  if (GUEST || !e.key?.startsWith(OP)) return;
   if (e.newValue === null) sync();
   else if (adopt()) { build(); onChange(); }
 });

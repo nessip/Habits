@@ -128,3 +128,26 @@ CREATE TABLE IF NOT EXISTS {ops} (
   at INT UNSIGNED NOT NULL,
   KEY at (at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Public dashboards: whoever has the link (link_key) sees the chosen habits without logging in. expires and last_view = UNIX seconds.
+CREATE TABLE IF NOT EXISTS {shares} (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  link_key CHAR(32) NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  hours TINYINT(1) NOT NULL DEFAULT 0,
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  expires INT UNSIGNED NULL,
+  tz VARCHAR(64) NOT NULL,
+  created INT UNSIGNED NOT NULL,
+  views INT UNSIGNED NOT NULL DEFAULT 0,
+  last_view INT UNSIGNED NULL,
+  UNIQUE KEY link_key (link_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS {share_habits} (
+  share_id INT UNSIGNED NOT NULL,
+  habit_id INT UNSIGNED NOT NULL,
+  PRIMARY KEY (share_id, habit_id),
+  FOREIGN KEY (share_id) REFERENCES {shares} (id) ON DELETE CASCADE,
+  FOREIGN KEY (habit_id) REFERENCES {habits} (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

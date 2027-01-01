@@ -8,6 +8,7 @@ import { goalCards } from './goalcharts.js';
 import { yearCharts } from './yearcharts.js';
 import { render, today, planText, openHabit, entryDay, fromHome } from './app.js';
 import { tr } from './i18n.js';
+import { GUEST } from './guest.js';
 
 let range = 30, weeks = 53, goalYear = null;
 const RANGES = { 7: tr('7 days'), 30: tr('30 days'), 90: tr('90 days'), 365: tr('Year'), 0: tr('All') };
@@ -41,7 +42,7 @@ export function dayGrid(t, weeks, cell, act = '') {
 
 export function heatmap(habits, t, one = null) {
   return `<div class="cardhead"><h2>${one ? tr('Calendar') : tr('All habits')}</h2><select data-act-change="weeks" aria-label="${tr('Calendar range')}">${[13, 26, 53].map(w => `<option value="${w}" ${w === weeks ? 'selected' : ''}>${w} ${plural(w, 'week', 'weeks')}</option>`).join('')}</select></div>
-    <div ${one ? `style="--hc:${one.color}"` : ''}>${dayGrid(t, weeks, n => one ? cellFor(one, n) : cellAll(habits, n), 'day')}</div>
+    <div ${one ? `style="--hc:${one.color}"` : ''}>${dayGrid(t, weeks, n => one ? cellFor(one, n) : cellAll(habits, n), GUEST ? '' : 'day')}</div>
     <div class="legend"><span><i class="none"></i> ${tr('Not planned</span><span>Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More')}</span></div>`;
 }
 export const level = s => s <= 0 ? 0 : s >= 1 ? 4 : s >= .67 ? 3 : s >= .34 ? 2 : 1;
@@ -101,7 +102,7 @@ function lead(h) {
 }
 /** Adding an entry and editing, next to the heading. */
 function habitButtons(h) {
-  if (h.archived) return '';
+  if (h.archived || GUEST) return '';
   const n = entryDay(), add = L.isTracked(h) || L.planOn(h, n);
   const name = (h.type === 'run' ? tr('Add run') : tr('Add entry')) + (n === today() || h.type === 'run' ? '' : ` (${date(n)})`);
   const button = (act, ic, text) => `<button class="round" data-act="${act}" data-h="${h.id}" title="${text}" aria-label="${text}">${icon(ic)}</button>`;
@@ -110,7 +111,7 @@ function habitButtons(h) {
 
 function filters(one) {
   const tracked = one && L.isTracked(one);
-  return `<div class="statshead"><div class="title">${one && fromHome() ? `<a class="round" href="#today" aria-label="${tr('Back to the main screen')}">${icon('left')}</a>` : ''}<h1>${tr('Statistics')}</h1>${one ? habitButtons(one) : ''}</div><div class="filters"><select data-act-change="stat-habit" aria-label="${tr('Habit')}"><option value="">${tr('All habits')}</option>${state.habits.map(h => `<option value="${h.id}" ${h === one ? 'selected' : ''}>${esc(h.icon)} ${esc(h.name)}${h.archived ? tr(' (archive)') : ''}</option>`).join('')}</select>
+  return `<div class="statshead"><div class="title">${one && fromHome() ? `<a class="round" href="#today" aria-label="${tr('Back to the main screen')}">${icon('left')}</a>` : ''}<h1>${tr('Statistics')}</h1>${one ? habitButtons(one) : ''}</div><div class="filters">${GUEST && state.habits.length < 2 ? '' : `<select data-act-change="stat-habit" aria-label="${tr('Habit')}"><option value="">${tr('All habits')}</option>${state.habits.map(h => `<option value="${h.id}" ${h === one ? 'selected' : ''}>${esc(h.icon)} ${esc(h.name)}${h.archived ? tr(' (archive)') : ''}</option>`).join('')}</select>`}
     ${tracked ? (L.isLogged(one) ? groupButtons() : '') : `<div class="seg" role="group" aria-label="${tr('Range')}">${Object.entries(RANGES).sort((x, y) => (+x[0] || 1e9) - (+y[0] || 1e9)).map(([k, n]) => `<button data-act="range" data-r="${k}" aria-pressed="${+k === range}">${n}</button>`).join('')}</div>`}</div></div>`;
 }
 
@@ -163,7 +164,7 @@ function overall(list, a, t, prev) {
     <section class="card wide heat">${heatmap(all, t)}</section>
     ${mosaic(list, t)}${linkCard(list, t)}
     <section class="card">${ranking(all.filter(h => !h.archived), t, a, RANGES[range])}</section>
-    ${card(tr('Time of day'), sessions.length ? tr('Timer minutes by starting hour') : '', sessions.length ? chart(hours(sessions), { width: width(), title: tr('Minutes by hour') }) : tr('<p class="muted">Here you\'ll see when you use the timer most.</p>'))}
+    ${GUEST && !sessions.length ? '' : card(tr('Time of day'), sessions.length ? tr('Timer minutes by starting hour') : '', sessions.length ? chart(hours(sessions), { width: width(), title: tr('Minutes by hour') }) : tr('<p class="muted">Here you\'ll see when you use the timer most.</p>'))}
     ${card(tr('All numbers'), '', `<div class="scroll"><table><thead><tr><th>${tr('Habit')}</th><th>${tr('Success rate')}</th><th>${tr('Change')}</th><th>${tr('Streak')}</th><th>${tr('Record')}</th><th>${tr('Total|amount')}</th></tr></thead><tbody>${rows.map(({ h, r: x, p, s, sum }) => `<tr><td><a href="#statistics/${h.id}">${esc(h.icon)} ${esc(h.name)}</a></td><td>${pct(x)}</td><td>${x == null || p == null ? '–' : (x - p >= .005 ? '▲ +' : x - p <= -.005 ? '▼ −' : '') + Math.abs(Math.round((x - p) * 100))}</td><td>${span(s)}</td><td>${s.best}</td><td>${h.type === 'check' ? num(sum) + '×' : esc(amount(h, sum))}</td></tr>`).join('')}</tbody></table></div>`, 'wide')}
   </div>`;
 }

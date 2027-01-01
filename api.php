@@ -6,6 +6,7 @@ require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/habits.php';
 require __DIR__ . '/lib/widget.php';
+require __DIR__ . '/lib/share.php';
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -64,6 +65,11 @@ try {
     if (($_SERVER['HTTP_X_HABITS'] ?? '') !== '1') {
         respond(['error' => tr('Request not allowed.')], 403);
     }
+    if ($action === 'public') { // a public dashboard: the key from the link instead of a login, and only reading
+        migrate();
+        $in = json_decode((string)file_get_contents('php://input', false, null, 0, 4096), true);
+        respond(public_view(is_array($in) ? $in : []));
+    }
     if ($action !== 'login' && !is_logged_in()) {
         respond(['error' => tr('Log in.'), 'need' => 'login'], 401);
     }
@@ -104,6 +110,16 @@ try {
         case 'widget_off':
             widget_key_off();
             break;
+        case 'shares':
+            respond(['shares' => shares_list()]);
+            // no break: respond() ends the script
+        case 'share_save':
+        case 'share_active':
+        case 'share_new_link':
+        case 'share_delete':
+            $action($in);
+            respond(['shares' => shares_list()]);
+            // no break
         case 'import':
             import_json($in);
             break;
@@ -111,6 +127,8 @@ try {
             respond(['error' => tr('Unknown address.')], 404);
     }
     respond(['ok' => true]);
+} catch (ShareError $e) {
+    respond(['error' => $e->getMessage(), 'need' => $e->need], $e->status);
 } catch (AppError $e) {
     respond(['error' => $e->getMessage()], 400);
 } catch (Throwable $e) {

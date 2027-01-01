@@ -13,6 +13,7 @@ The interface is available in **English and Polish**.
 - **Just counting.** Log things that have no goal, such as coffees, and see daily and monthly averages, times of day and how today, this week, month and year compare with the previous ones.
 - **Bad habits and long timers.** Track the time since your last cigarette or count the days without coffee: when it last happened, how often it happens and how far you are from your record.
 - **Statistics that grow with your history.** One tap on a habit opens them. Streaks, records, a calendar heatmap, trends, year-over-year comparison and links between habits.
+- **Public dashboards.** Share chosen habits with a secret link. Guests can only look, and you can set an expiry date, turn the link off or replace it.
 - **Two looks.** Classic with colorful tiles, or technical with a table, thin lines and hatched charts. Choose one in Settings.
 - **Phone and desktop.** Installs as an app (PWA), works offline and sends your changes once the connection is back. On iPhone there is also a widget that runs in the free Scriptable app. It works in CarPlay too, so you can log a habit with one tap in the car.
 - **Privacy.** A single password-protected account, login attempt limits, no third-party scripts and no tracking. You can download a full backup at any time.
@@ -60,6 +61,16 @@ Upload the new files over the old ones and leave `config.php` in place. The data
 - The widget also shows up in CarPlay, and its + button works there.
 - The script contains a key that can only read today's status and add entries. Don't share it. Changing your password, logging out other devices or turning the widget off disables the key.
 
+## Public dashboards
+
+**Settings → Manage dashboards** creates a link that shows the habits you choose to anyone who has it, without logging in. A dashboard is read only.
+
+- The same habit can be on several dashboards. Editing a dashboard keeps its link.
+- A link can work until a chosen date. You can turn it off and on again, or replace it, which stops the old one at once. An open page disappears within a minute.
+- Times of entries are hidden by default, and the server doesn't send them at all. The exception is a long timer, which is made of its start and end times.
+- The list shows how many times a link was opened. Your own visits don't count while you are logged in.
+- After loading a backup, the dashboards are off and have new links. Changing your password doesn't turn links off.
+
 ## Language
 
 Switch between English and Polish in Settings. The choice applies to all your devices. Habit names and units stay as you typed them.
@@ -97,6 +108,7 @@ The code is written in English. The Polish texts are in `js/pl.js` and `lib/pl.p
 | `js/*charts.js` | Charts |
 | `js/design.js`, `css/theme.css` | Technical look |
 | `js/widget.js` | iPhone widget script |
+| `public.html`, `lib/share.php`, `js/shares.js`, `js/guest.js` | Public dashboards |
 | `js/i18n.js`, `pl.js`, `lib/lang.php`, `pl.php` | Language selection and Polish texts |
 | `sw.php` | Service worker |
 
